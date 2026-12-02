@@ -1,0 +1,98 @@
+// Lógica pura de Mi Inglés (sin pantalla ni almacenamiento): se prueba con node (tests/logica.test.js).
+(function (raiz) {
+  'use strict';
+  const DIA = 864e5, MIN = 6e4;
+  const NIVELES = ['A1', 'A2', 'B1', 'B2', 'C1'];
+
+  // ---- Repaso espaciado SM-2. q: 1 Otra vez, 3 Difícil, 4 Bien, 5 Fácil ----
+  function nuevaTarjeta(en, ahora) { return { en, ef: 2.5, reps: 0, int: 0, vence: ahora, fallos: 0, vistas: 0 }; }
+  function repasar(t, q, ahora) {
+    const c = Object.assign({}, t);
+    c.ef = Math.max(1.3, +(c.ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).toFixed(3));
+    c.vistas = (c.vistas || 0) + 1;
+    if (q < 3) { c.reps = 0; c.int = 0; c.fallos = (c.fallos || 0) + 1; c.vence = ahora + 10 * MIN; return c; }
+    c.reps += 1;
+    c.int = c.reps === 1 ? 1 : c.reps === 2 ? 6 : Math.round(c.int * c.ef);
+    c.vence = ahora + c.int * DIA;
+    return c;
+  }
+  const dominada = t => t.int >= 21;
+  const dificil = t => (t.fallos || 0) >= 3 && !dominada(t);
+
+  // ---- Fechas locales del teléfono ----
+  const fecha = ms => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const menosDias = (f, n) => { const [y, m, d] = f.split('-').map(Number); return fecha(new Date(y, m - 1, d - n, 12).getTime()); };
+  const semana = f => { const [y, m, d] = f.split('-').map(Number); const t = new Date(y, m - 1, d, 12); const lunes = new Date(t); lunes.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return fecha(lunes.getTime()); };
+
+  // Racha: días seguidos con la meta cumplida. Un día sin cumplir por semana (lunes a domingo) no la rompe.
+  // dias = {'2026-12-01': segundos, ...}; si hoy aún no se cumple, se cuenta desde ayer.
+  function racha(dias, metaMin, hoy) {
+    const ok = f => (dias[f] || 0) >= metaMin * 60;
+    let f = ok(hoy) ? hoy : menosDias(hoy, 1), n = 0;
+    const libres = {};
+    for (let i = 0; i < 3660; i++, f = menosDias(f, 1)) {
+      if (ok(f)) { n++; continue; }
+      const s = semana(f);
+      if (libres[s] || n === 0) break; // shortcut: no se arranca una racha con un día libre
+      libres[s] = true;
+    }
+    return n;
+  }
+
+  // ---- Forma base de una palabra para el diccionario (went -> go, studies -> study) ----
+  const IRREG_PLURAL = { children: 'child', men: 'man', women: 'woman', people: 'person', feet: 'foot', teeth: 'tooth', mice: 'mouse', geese: 'goose', lives: 'life', wives: 'wife', knives: 'knife', leaves: 'leaf' };
+  function candidatos(w, irregulares) {
+    w = w.toLowerCase().replace(/[’']s$/, '').replace(/^[^a-z]+|[^a-z'-]+$/g, '');
+    const c = [w];
+    if (IRREG_PLURAL[w]) c.push(IRREG_PLURAL[w]);
+    if (irregulares && irregulares[w]) c.push(irregulares[w]);
+    const add = x => { if (x && x.length > 1) c.push(x); };
+    if (/ies$/.test(w)) add(w.slice(0, -3) + 'y');
+    if (/ied$/.test(w)) add(w.slice(0, -3) + 'y');
+    if (/(s|x|z|ch|sh|o)es$/.test(w)) add(w.slice(0, -2));
+    if (/s$/.test(w) && !/ss$/.test(w)) add(w.slice(0, -1));
+    if (/ed$/.test(w)) { add(w.slice(0, -2)); add(w.slice(0, -1)); if (/([b-df-hj-np-tv-z])\1ed$/.test(w)) add(w.slice(0, -3)); }
+    if (/ing$/.test(w)) { add(w.slice(0, -3)); add(w.slice(0, -3) + 'e'); if (/([b-df-hj-np-tv-z])\1ing$/.test(w)) add(w.slice(0, -4)); }
+    if (/ier$/.test(w)) add(w.slice(0, -3) + 'y');
+    if (/iest$/.test(w)) add(w.slice(0, -4) + 'y');
+    if (/er$/.test(w)) { add(w.slice(0, -2)); add(w.slice(0, -1)); }
+    if (/est$/.test(w)) { add(w.slice(0, -3)); add(w.slice(0, -2)); }
+    if (/ly$/.test(w)) add(w.slice(0, -2));
+    return c;
+  }
+  // Busca primero en el glosario del texto (frases de varias palabras incluidas), luego en el diccionario.
+  function buscar(w, dic, irregulares, glosario) {
+    for (const k of candidatos(w, irregulares)) {
+      if (glosario && glosario[k]) return { base: k, es: glosario[k] };
+      if (dic[k]) return { base: k, es: dic[k].es, d: dic[k] };
+    }
+    return null;
+  }
+
+  // ---- Prueba de nivel: el más alto aprobado en orden (3 de 4 = 75 % ≥ 70 %) ----
+  function nivelPrueba(respuestas) { // [{nivel, ok}]
+    let nivel = 'A1';
+    for (const n of NIVELES) {
+      const r = respuestas.filter(x => x.nivel === n);
+      if (!r.length || r.filter(x => x.ok).length / r.length < 0.7) break;
+      nivel = n;
+    }
+    return nivel;
+  }
+
+  // ---- Comparar respuestas escritas o dichas ----
+  const normalizar = s => String(s).toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  // Marca cada palabra del modelo como dicha (true) o no (false), en orden.
+  function compararPalabras(modelo, dicho) {
+    const d = normalizar(dicho).split(' ');
+    let j = 0;
+    return normalizar(modelo).split(' ').map(w => { const k = d.indexOf(w, j); if (k >= 0) { j = k + 1; return { w, ok: true }; } return { w, ok: false }; });
+  }
+  const parecido = (modelo, dicho) => { const r = compararPalabras(modelo, dicho); return r.filter(x => x.ok).length / r.length; };
+
+  const mezclar = (a, rnd = Math.random) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const palabrasPorMeta = m => ({ 5: 5, 10: 7, 15: 10, 20: 12 })[m] || 7;
+
+  const L = { DIA, MIN, NIVELES, nuevaTarjeta, repasar, dominada, dificil, fecha, menosDias, racha, candidatos, buscar, nivelPrueba, normalizar, compararPalabras, parecido, mezclar, palabrasPorMeta };
+  if (typeof module !== 'undefined' && module.exports) module.exports = L; else raiz.Logica = L;
+})(this);

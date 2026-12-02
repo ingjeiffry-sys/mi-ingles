@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'">
+  <meta name="theme-color" content="#1a4fb8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mi Inglés">
+  <title>Mi Inglés</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header id="barra" hidden>
+    <button id="btn-atras" class="icono" aria-label="Atrás">‹</button>
+    <h1 id="titulo">Mi Inglés</h1>
+    <button id="btn-ajustes" class="icono" aria-label="Ajustes">⚙</button>
+  </header>
+  <main id="app" tabindex="-1"></main>
+  <nav id="menu" hidden>
+    <button data-ir="inicio"><span aria-hidden="true">⌂</span>Inicio</button>
+    <button data-ir="vocabulario"><span aria-hidden="true">▤</span>Palabras</button>
+    <button data-ir="biblioteca"><span aria-hidden="true">✎</span>Leer</button>
+    <button data-ir="practicar"><span aria-hidden="true">★</span>Practicar</button>
+    <button data-ir="progreso"><span aria-hidden="true">▲</span>Progreso</button>
+  </nav>
+  <div id="aviso" role="status" aria-live="polite"></div>
+  <script src="contenido.js"></script>
+  <script src="logica.js"></script>
+  <script src="cripto.js"></script>
+  <script src="db.js"></script>
+  <script src="nativo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
