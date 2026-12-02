@@ -15,8 +15,11 @@ window.Nativo = (function () {
     return new Promise(ok => {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(texto);
-      u.lang = lang; u.rate = rate;
-      const v = speechSynthesis.getVoices().find(x => x.lang.replace('_', '-') === lang);
+      u.lang = lang; u.rate = rate; u.pitch = op.tono || 1;
+      const todas = speechSynthesis.getVoices(), mismo = todas.filter(x => x.lang.replace('_', '-') === lang);
+      // op.voz = número de personaje: elige otra voz del idioma (cualquier acento) para diálogos y llamadas
+      const vs = op.voz != null ? todas.filter(x => x.lang.toLowerCase().startsWith(lang.slice(0, 2))) : mismo;
+      const v = vs.length ? vs[(op.voz || 0) % vs.length] : null;
       if (v) u.voice = v;
       u.onend = () => ok(mio === token); u.onerror = () => ok(false);
       speechSynthesis.speak(u);

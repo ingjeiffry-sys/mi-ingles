@@ -1,5 +1,5 @@
-// Sin internet: guarda toda la app en caché. tools/web.ps1 cambia v1-202612021237 en cada versión publicada.
-const CACHE = 'mi-ingles-v1-202612021237';
+// Sin internet: guarda toda la app en caché. tools/web.ps1 cambia v2-202612021304 en cada versión publicada.
+const CACHE = 'mi-ingles-v2-202612021304';
 const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'contenido.js', 'logica.js', 'cripto.js', 'db.js', 'nativo.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 // cache: 'reload' = pedir al servidor, no a la caché HTTP (GitHub Pages la guarda 10 min)
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));

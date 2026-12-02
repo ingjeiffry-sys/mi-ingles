@@ -1,7 +1,7 @@
 // Mi Inglés: pantallas y flujo. Todo local: el perfil vive en IndexedDB (db.js) y el contenido en contenido.js.
 (function () {
   'use strict';
-  const APP_VERSION = '1';
+  const APP_VERSION = '2';
   const L = window.Logica, K = window.CONTENIDO || { palabras: [], textos: [], lecciones: [], prueba: [], pares: [], irregulares: [] };
   const $ = s => document.querySelector(s);
   const app = $('#app');
@@ -222,6 +222,7 @@
     const nuevas = nuevasPalabras(P.nuevasDia); if (nuevas.length) pasos.push({ id: 'nuevas', t: `Aprender ${nuevas.length} palabras nuevas`, cola: nuevas });
     const tx = siguienteTexto(); if (tx) pasos.push({ id: 'lectura', t: 'Lectura corta', texto: tx });
     pasos.push({ id: 'ejercicio', t: 'Ejercicio de 10 preguntas' });
+    const cam = caminoDeHoy(); if (cam) pasos.push(cam);
     const lc = siguienteLeccion(), ultima = Math.max(0, ...Object.values(P.gram).map(g => g.fecha || 0));
     if (lc && ahora() - ultima > 1.5 * L.DIA) pasos.push({ id: 'gramatica', t: 'Una regla de gramática', leccion: lc });
     P.plan = { fecha: hoy(), pasos, hechos: {} }; guardar();
@@ -235,6 +236,7 @@
     if (id === 'lectura') ir('leer', Object.assign({ id: s.texto }, fin));
     if (id === 'ejercicio') ir('ejercicios', Object.assign({ modo: 'mixta', n: 10 }, fin));
     if (id === 'gramatica') ir('leccion', Object.assign({ id: s.leccion }, fin));
+    if (id === 'camino') irCamino(s.camino, id, s.ref);
   }
   function pasoHecho(id) {
     if (!id) return false;
@@ -253,16 +255,16 @@
       ${instalable() ? '<button class="boton" id="instalar">📲 Instalar Mi Inglés en este equipo</button>' : ''}
       <div class="caja fila"><div class="anillo" style="--p:${pct}" aria-label="${pct} por ciento de la meta de hoy"><div>${pct}%</div></div>
       <div><p style="margin:0" class="suave chico">Hola, ${esc(P.nombre)} ${esc(P.avatar)}</p><div class="dato">🔥 ${r} ${r === 1 ? 'día' : 'días'}</div>
-      <p class="suave chico" style="margin:0">${Math.floor(segHoy() / 60)} de ${P.meta} min hoy · Nivel ${esc(P.nivel)}</p></div></div>
+      <p class="suave chico" style="margin:0">${Math.floor(segHoy() / 60)} de ${P.meta} min hoy · Nivel ${esc(P.nivel)} · ⭐ ${xp()} XP</p></div></div>
       <div class="caja"><h3 style="margin-top:0">Plan de hoy</h3><ul class="pasos">${plan.pasos.map(s => `<li class="${plan.hechos[s.id] ? 'hecho' : ''}"><span>${esc(s.t)}</span><span>${plan.hechos[s.id] ? '✓' : ''}</span></li>`).join('')}</ul>
       <div style="height:12px"></div>${sig ? `<button class="boton primario" id="seguir">${Object.keys(plan.hechos).length ? 'Continuar' : 'Empezar'}: ${esc(sig.t)}</button>` : '<p class="centro">✅ ¡Plan de hoy completo! Practica lo que quieras.</p>'}</div>
-      <div class="rejilla">
-        <button class="acceso" data-ir="repaso"><b>Repasar</b><span>${venc} pendientes</span></button>
-        <button class="acceso" data-ir="gramatica"><b>Gramática</b><span>${K.lecciones.filter(l => leccionHecha(l.id)).length} de ${K.lecciones.length} reglas</span></button>
-        <button class="acceso" data-ir="escucha"><b>Escucha y voz</b><span>Pronunciación</span></button>
-        <button class="acceso" data-ir="biblioteca"><b>Biblioteca</b><span>${Object.keys(P.leidos).length} leídos</span></button>
+      <h3 class="seccion">Caminos para aprender</h3>
+      <div class="rejilla caminos">
+        <button class="acceso camino" data-ir="repaso"><span class="emoji" aria-hidden="true">🔁</span><b>Repasar</b><span>${venc} pendientes</span></button>
+        ${CAMINOS.slice(0, 5).map(tarjetaCamino).join('')}
       </div>`, { menu: 'inicio' });
     en('#seguir', () => correrPaso(sig.id));
+    en('[data-c]', b => irCamino(b.dataset.c));
     en('#resp', () => exportar());
     en('#instalar', () => instalar());
     en('[data-ir]', b => {
@@ -415,6 +417,21 @@
   let globo = null;
   function cerrarGlobo() { if (globo) { globo.remove(); globo = null; } }
   function abrirGlobo(html) { cerrarGlobo(); globo = document.createElement('div'); globo.className = 'globo'; globo.innerHTML = html + '<button class="icono" style="position:absolute;top:4px;right:4px;font-size:1.1rem" aria-label="Cerrar" id="g-x">✕</button>'; document.body.appendChild(globo); globo.querySelector('#g-x').addEventListener('click', cerrarGlobo); enlazarVoz(globo); return globo; }
+  // Globo de una palabra tocada (lector, series, llamadas): traducción, voz y agregar a tarjetas.
+  function globoPalabra(palabra, oracion, glos = {}, alAgregar) {
+    const r = L.buscar(palabra, DIC, IRR, glos), base = r ? r.base : palabra.toLowerCase(), d = DIC[base], ya = !!P.tarjetas[base];
+    const g = abrirGlobo(`<div class="fila" style="margin-right:32px"><div><b style="font-size:1.25rem">${esc(palabra)}</b>${r && r.base !== palabra.toLowerCase() ? ` <span class="suave chico">(${esc(r.base)})</span>` : ''}
+      ${d && d.ipa ? `<div class="suave chico">${esc(d.ipa)}</div>` : ''}</div>${botonVoz(palabra)}</div>
+      <p style="font-size:1.1rem;margin:6px 0 10px">${r ? esc(r.es) : '<span class="suave">No está en el diccionario de la app.</span>'}</p>
+      ${r ? `<button class="boton ${ya ? '' : 'primario'}" id="g-add" ${ya ? 'disabled' : ''} style="margin:0">${ya ? 'Ya está en tus tarjetas' : 'Agregar a mis tarjetas'}</button>` : ''}`);
+    voz(palabra);
+    const b = g.querySelector('#g-add');
+    if (b) b.addEventListener('click', () => {
+      if (!DIC[base] || DIC[base].glosario || glos[base]) P.propias[base] = { es: r.es, ej: oracion };
+      P.tarjetas[base] = L.nuevaTarjeta(base, ahora()); guardar();
+      b.textContent = 'Agregada ✓'; b.disabled = true; if (alAgregar) alAgregar(base);
+    });
+  }
   const marcar = (txt, clase) => txt.split(/([A-Za-z][A-Za-z'’-]*)/).map((s, i) => i % 2 ? `<span class="w ${clase(s)}" data-w="${esc(s)}">${esc(s)}</span>` : esc(s)).join('');
 
   PANT.leer = arg => {
@@ -431,10 +448,16 @@
     };
     const parrafos = String(tx.texto).split(/\n+/).filter(s => s.trim());
     let n = 0;
-    const html = parrafos.map(par => `<p>${par.split(/(?<=[.!?])\s+/).map(o => `<span class="o" data-o="${n++}">${marcar(o, clase)}</span>`).join(' ')}</p>`).join('');
+    // Diálogos "Ana: ...": cada personaje con su voz (historias con voces)
+    const hablantes = [], quien = par => { const m = par.match(/^([A-Z][\w .'-]{0,20}):\s/); if (!m) return -1; if (!hablantes.includes(m[1])) hablantes.push(m[1]); return hablantes.indexOf(m[1]); };
+    const trad = tx.texto_es ? String(tx.texto_es).split(/\n+/).filter(s => s.trim()) : [];
+    const html = parrafos.map((par, k) => { const h = quien(par); return `<p>${par.split(/(?<=[.!?])\s+/).map(o => `<span class="o" data-o="${n++}" data-h="${h}">${marcar(o, clase)}</span>`).join(' ')}</p>${trad[k] ? `<p class="trad">${esc(trad[k])}</p>` : ''}`; }).join('');
     const velocidades = [1, 0.8, 0.6]; let vel = 0;
+    const opVoz = o => { const h = +o.dataset.h; return h < 0 ? { acento: P.acento, vel: velocidades[vel] } : { acento: P.acento, vel: velocidades[vel], voz: h, tono: [1, 0.85, 1.2][h % 3] }; };
+    const decir = o => o.textContent.replace(/^[A-Z][\w .'-]{0,20}:\s/, '');
     vista(tx.titulo, `${tx.titulo_es ? `<p class="suave chico">${esc(tx.titulo_es)} · ${esc(tx.nivel)} · ${esc(tx.tipo || '')}</p>` : ''}
-      <div class="fila" style="margin-bottom:8px"><button class="boton" id="play" style="margin:0">▶ Escuchar</button><button class="boton" id="vel" style="margin:0;flex:0 0 84px">1×</button></div>
+      ${hablantes.length > 1 ? `<p class="chico">🎭 Historia con voces: ${hablantes.map(esc).join(' y ')}</p>` : ''}
+      <div class="fila" style="margin-bottom:8px"><button class="boton" id="play" style="margin:0">▶ Escuchar</button>${trad.length ? '<button class="boton" id="ver-es" style="margin:0;flex:0 0 96px">🇪🇸 Ver</button>' : ''}<button class="boton" id="vel" style="margin:0;flex:0 0 84px">1×</button></div>
       <p class="suave chico">Toca una palabra para traducirla. Mantén presionada una oración para escucharla.</p>
       <div class="caja lectura" id="txt">${html}</div>
       <button class="boton primario" id="fin">Terminé de leer</button>`, { menu: 'biblioteca' });
@@ -446,40 +469,28 @@
       for (; i < oraciones.length && leyendo; i++) {
         oraciones.forEach(o => o.classList.remove('leyendo')); oraciones[i].classList.add('leyendo');
         oraciones[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
-        const ok = await Nativo.hablar(oraciones[i].textContent, { acento: P.acento, vel: velocidades[vel] });
+        const ok = await Nativo.hablar(decir(oraciones[i]), opVoz(oraciones[i]));
         if (!ok) break;
       }
       if (leyendo) pararLectura();
     }
     en('#play', () => leyendo ? pararLectura() : leerDesde(0));
     en('#vel', b => { vel = (vel + 1) % velocidades.length; b.textContent = velocidades[vel] + '×'; });
+    en('#ver-es', b => { const t = $('#txt').classList.toggle('con-trad'); b.textContent = t ? '🇪🇸 Ocultar' : '🇪🇸 Ver'; });
     let presion = null, largo = false;
     en('.o', (o, e) => { largo = false; clearTimeout(presion); presion = setTimeout(() => { largo = true; leerOracion(o); }, 550); }, 'pointerdown');
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => en('.o', () => clearTimeout(presion), ev));
     en('.o', (o, e) => e.preventDefault(), 'contextmenu');
     function leerOracion(o) {
       pararLectura(); o.classList.add('leyendo');
-      Nativo.hablar(o.textContent, { acento: P.acento, vel: velocidades[vel] }).then(() => o.classList.remove('leyendo'));
+      Nativo.hablar(decir(o), opVoz(o)).then(() => o.classList.remove('leyendo'));
       const ws = [...new Set([...o.querySelectorAll('.w')].map(w => w.dataset.w))].map(w => [w, buscarW(w)]).filter(x => x[1] && (glos[x[1].base] || clase(x[0])));
       abrirGlobo(`<p style="margin-right:32px"><b>${esc(o.textContent)}</b> ${botonVoz(o.textContent)}</p>${ws.length ? `<p class="chico">${ws.map(([w, r]) => `<b>${esc(w)}</b>: ${esc(r.es)}`).join(' · ')}</p>` : '<p class="suave chico">Todas las palabras de esta oración son básicas.</p>'}`);
     }
     en('.w', (w, e) => {
       if (largo) { largo = false; return; }
       e.stopPropagation();
-      const r = buscarW(w.dataset.w), base = r ? r.base : w.dataset.w.toLowerCase(), d = DIC[base];
-      const ya = !!P.tarjetas[base];
-      const oracion = w.closest('.o').textContent;
-      const g = abrirGlobo(`<div class="fila" style="margin-right:32px"><div><b style="font-size:1.25rem">${esc(w.dataset.w)}</b>${r && r.base !== w.dataset.w.toLowerCase() ? ` <span class="suave chico">(${esc(r.base)})</span>` : ''}
-        ${d && d.ipa ? `<div class="suave chico">${esc(d.ipa)}</div>` : ''}</div>${botonVoz(w.dataset.w)}</div>
-        <p style="font-size:1.1rem;margin:6px 0 10px">${r ? esc(r.es) : '<span class="suave">No está en el diccionario de la app.</span>'}</p>
-        ${r ? `<button class="boton ${ya ? '' : 'primario'}" id="g-add" ${ya ? 'disabled' : ''} style="margin:0">${ya ? 'Ya está en tus tarjetas' : 'Agregar a mis tarjetas'}</button>` : ''}`);
-      voz(w.dataset.w);
-      const b = g.querySelector('#g-add');
-      if (b) b.addEventListener('click', () => {
-        if (!DIC[base] || DIC[base].glosario || glos[base]) P.propias[base] = { es: r.es, ej: oracion };
-        P.tarjetas[base] = L.nuevaTarjeta(base, ahora()); agregadas.push(base); guardar();
-        b.textContent = 'Agregada ✓'; b.disabled = true; w.classList.remove('nueva'); w.classList.add('aprendiendo');
-      });
+      globoPalabra(w.dataset.w, w.closest('.o').textContent, glos, base => { agregadas.push(base); w.classList.remove('nueva'); w.classList.add('aprendiendo'); });
     });
     en('#fin', () => { pararLectura(); cerrarGlobo(); preguntas(); });
     function preguntas() {
@@ -559,15 +570,17 @@
   }
 
   PANT.practicar = () => {
-    vista('Practicar', `<div class="rejilla">
-      <button class="acceso" data-m="mixta"><b>Sesión mixta</b><span>12 ejercicios variados</span></button>
-      <button class="acceso" data-m="reloj"><b>Contra reloj</b><span>60 segundos · récord ${P.mejorReloj || 0}</span></button>
-      <button class="acceso" data-m="errores"><b>Repaso de errores</b><span>Lo que más fallas</span></button>
-      <button class="acceso" data-m="conjugar"><b>Conjugar verbos</b><span>Irregulares</span></button>
-      <button class="acceso" data-ir="gramatica"><b>Gramática</b><span>${K.lecciones.length} reglas</span></button>
-      <button class="acceso" data-ir="escucha"><b>Escucha y voz</b><span>Pronunciación</span></button>
-      <button class="acceso" data-ir="examen"><b>Examen de nivel</b><span>¿Listo para subir?</span></button>
+    vista('Practicar', `<h3 class="seccion">Caminos para aprender</h3><div class="rejilla caminos">${CAMINOS.map(tarjetaCamino).join('')}</div>
+      <h3 class="seccion">Ejercicios</h3><div class="rejilla caminos">
+      <button class="acceso camino" data-m="mixta"><span class="emoji" aria-hidden="true">🎯</span><b>Sesión mixta</b><span>12 ejercicios variados</span></button>
+      <button class="acceso camino" data-m="reloj"><span class="emoji" aria-hidden="true">⏱️</span><b>Contra reloj</b><span>60 s · récord ${P.mejorReloj || 0}</span></button>
+      <button class="acceso camino" data-m="errores"><span class="emoji" aria-hidden="true">🩹</span><b>Repaso de errores</b><span>Lo que más fallas</span></button>
+      <button class="acceso camino" data-m="conjugar"><span class="emoji" aria-hidden="true">🔤</span><b>Conjugar verbos</b><span>Irregulares</span></button>
+      <button class="acceso camino" data-ir="gramatica"><span class="emoji" aria-hidden="true">✏️</span><b>Gramática</b><span>${K.lecciones.length} reglas</span></button>
+      <button class="acceso camino" data-ir="frases"><span class="emoji" aria-hidden="true">⭐</span><b>Mis frases</b><span>${lista('frases', []).length} guardadas</span></button>
+      <button class="acceso camino" data-ir="examen"><span class="emoji" aria-hidden="true">🎓</span><b>Examen de nivel</b><span>¿Listo para subir?</span></button>
     </div>`, { menu: 'practicar' });
+    en('[data-c]', b => irCamino(b.dataset.c));
     en('[data-m]', b => ir('ejercicios', { modo: b.dataset.m, n: 12 }));
     en('[data-ir]', b => b.dataset.ir === 'examen' ? ir('prueba', { examen: true }) : ir(b.dataset.ir));
   };
@@ -779,18 +792,345 @@
     enlazarVoz();
   };
 
+  // ---------- Caminos para aprender (series, manos libres, llamadas, voces, errores) ----------
+  const lista = (k, def) => P[k] || (P[k] = def);
+  const nivelOk = x => L.NIVELES.indexOf(x.nivel) <= L.NIVELES.indexOf(P.nivel);
+  const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const ES = { acento: 'es-US', voz: 0 };
+  const CAMINOS = [
+    { id: 'llamadas', e: '📞', t: 'Llamadas', s: 'Conversa por teléfono' },
+    { id: 'series', e: '🎬', t: 'Series y videos', s: 'Subtítulos dobles' },
+    { id: 'manos', e: '🎧', t: 'Manos libres', s: 'Escucha y responde' },
+    { id: 'voces', e: '🎭', t: 'Historias con voces', s: 'Diálogos actuados' },
+    { id: 'corregir', e: '🧩', t: 'Corrige el error', s: 'Errores típicos' },
+    { id: 'lectura', e: '📖', t: 'Lectura', s: 'Textos por nivel' },
+    { id: 'pron', e: '🗣️', t: 'Pronunciación', s: 'Escucha y repite' },
+    { id: 'palabras', e: '🃏', t: 'Palabras', s: 'Repaso espaciado' },
+  ];
+  const CAMINOS_PLAN = ['llamadas', 'manos', 'voces', 'corregir', 'series'];
+  const tarjetaCamino = c => `<button class="acceso camino" data-c="${c.id}"><span class="emoji" aria-hidden="true">${c.e}</span><b>${c.t}</b><span>${c.s}</span></button>`;
+  function irCamino(id, plan, ref) {
+    const f = plan ? { plan } : {};
+    if (id === 'series') return ir('series', f);
+    if (id === 'manos') return ir('manos', f);
+    if (id === 'llamadas') return plan && ref ? ir('llamada', Object.assign({ id: ref }, f)) : ir('llamadas');
+    if (id === 'voces') return plan && ref ? ir('leer', Object.assign({ id: ref }, f)) : ir('voces');
+    if (id === 'corregir') return ir('corregir', f);
+    if (id === 'lectura') return ir('biblioteca');
+    if (id === 'pron') return ir('escucha');
+    if (id === 'palabras') return ir('vocabulario');
+  }
+  const esDialogo = t => (String(t.texto).match(/^[A-Z][\w .'-]{0,20}:\s/gm) || []).length >= 3;
+  const siguienteDialogo = () => { const xs = K.textos.filter(esDialogo), t = xs.find(x => x.nivel === P.nivel && !P.leidos[x.id]) || xs.find(x => !P.leidos[x.id] && nivelOk(x)); return t ? t.id : null; };
+  const siguienteLlamada = () => { const h = lista('llamadasHechas', {}), xs = K.llamadas || [], c = xs.find(x => x.nivel === P.nivel && !h[x.id]) || xs.find(x => !h[x.id] && nivelOk(x)) || xs.find(x => x.nivel === P.nivel); return c ? c.id : null; };
+  function caminoDeHoy() {
+    const disp = { series: lista('series', []).length > 0, manos: palabrasEnEstudio().some(p => p.ej && p.ej_es), llamadas: !!siguienteLlamada(), voces: !!siguienteDialogo(), corregir: (K.errores || []).some(nivelOk) };
+    const elegidos = (P.caminos || CAMINOS_PLAN).filter(c => disp[c]); if (!elegidos.length) return null;
+    const c = elegidos[Math.floor(ahora() / L.DIA) % elegidos.length];
+    if (c === 'llamadas') { const id = siguienteLlamada(); return { id: 'camino', camino: c, ref: id, t: '📞 Llamada: ' + K.llamadas.find(x => x.id === id).titulo }; }
+    if (c === 'voces') { const id = siguienteDialogo(); return { id: 'camino', camino: c, ref: id, t: '🎭 Historia con voces: ' + K.textos.find(x => x.id === id).titulo }; }
+    return { id: 'camino', camino: c, t: { series: '🎬 10 minutos de tu serie', manos: '🎧 Audio manos libres (8 frases)', corregir: '🧩 Corrige 10 errores' }[c] };
+  }
+  const xp = () => P.hist.reduce((s, h) => s + (h.ok ? 10 : 3), 0);
+
+  // --- Series y videos: video propio + subtítulos .srt/.vtt (inglés y, si hay, español). Nada sale del equipo. ---
+  let VIDEO = { id: null, url: null };
+  PANT.series = arg => {
+    arg = arg || {};
+    const ss = lista('series', []);
+    vista('Series y videos', `<div class="caja"><p><b>🎬 Aprende con tus series, películas o videos.</b></p><p class="suave chico">Elige el video (opcional) y su archivo de subtítulos en inglés (.srt o .vtt). Si tienes los subtítulos en español, agrégalos para verlos debajo. Todo se queda en tu equipo.</p>
+      <label for="s-nom">Nombre</label><input id="s-nom" placeholder="Ej.: Mi serie, capítulo 1" maxlength="60">
+      <label for="s-vid">Video o audio (opcional)</label><input id="s-vid" type="file" accept="video/*,audio/*">
+      <label for="s-en">Subtítulos en inglés</label><input id="s-en" type="file" accept=".srt,.vtt">
+      <label for="s-es">Subtítulos en español (opcional)</label><input id="s-es" type="file" accept=".srt,.vtt">
+      <button class="boton primario" id="s-ok">Empezar</button></div>
+      ${ss.length ? `<h3>Seguir viendo</h3>${ss.map((s, k) => `<button class="lista-item" data-k="${k}"><span><b>${esc(s.nombre)}</b><br><span class="suave chico">línea ${s.pos + 1} de ${s.en.length}${s.es ? ' · con español' : ''}</span></span><span>▶</span></button>`).join('')}` : ''}
+      <button class="boton" id="s-fr">⭐ Mis frases guardadas (${lista('frases', []).length})</button>
+      <p class="suave chico">Usa solo videos y subtítulos que tengas derecho a ver. Se recuerdan tus 3 últimos (el video hay que volver a elegirlo cada vez).</p>`, { menu: 'practicar' });
+    en('#s-ok', async () => {
+      const fen = $('#s-en').files[0]; if (!fen) return aviso('Elige el archivo de subtítulos en inglés.');
+      const lin = L.leerSubtitulos(await fen.text()); if (!lin.length) return aviso('Ese archivo no tiene subtítulos válidos (.srt o .vtt).');
+      const fes = $('#s-es').files[0], les = fes ? L.leerSubtitulos(await fes.text()) : [], fv = $('#s-vid').files[0];
+      const s = { id: 's' + ahora(), nombre: $('#s-nom').value.trim() || (fv || fen).name.replace(/\.[^.]+$/, ''), en: lin, es: les.length ? les : null, pos: 0, f: ahora() };
+      ss.unshift(s); ss.splice(3); guardar();
+      if (fv) { if (VIDEO.url) URL.revokeObjectURL(VIDEO.url); VIDEO = { id: s.id, url: URL.createObjectURL(fv) }; }
+      ir('ver', { id: s.id, plan: arg.plan });
+    });
+    en('[data-k]', b => ir('ver', { id: ss[+b.dataset.k].id, plan: arg.plan }));
+    en('#s-fr', () => ir('frases'));
+  };
+  PANT.ver = arg => {
+    const s = lista('series', []).find(x => x.id === arg.id); if (!s) return atras();
+    const conVideo = VIDEO.id === s.id, ls = s.en, mia = pila[pila.length - 1], vivo = () => pila[pila.length - 1] === mia;
+    let cur = -1, auto = true, verEs = true, vel = 1, pausado = -1, corrida = 0;
+    vista(s.nombre, `${conVideo ? '<video id="vid" class="video" playsinline controls></video>' : '<div class="caja centro chico"><p>🎧 Sin video: la app lee cada línea con su voz.</p><label class="boton" style="margin:0">🎬 Elegir el video<input type="file" id="v-file" accept="video/*,audio/*" hidden></label></div>'}
+      <div class="caja subs"><div id="sub-en" class="lectura sub-en"></div><div id="sub-es" class="suave sub-es"></div></div>
+      <div class="controles"><button class="icono" id="c-ant" aria-label="Línea anterior">⏮</button><button class="icono" id="c-rep" aria-label="Repetir línea">🔁</button><button class="icono grande-btn" id="c-play" aria-label="Reproducir o pausar">▶</button><button class="icono" id="c-sig" aria-label="Línea siguiente">⏭</button></div>
+      <div class="chips"><button class="chip si" id="c-auto">⏸ Pausa en cada línea</button>${s.es ? '<button class="chip si" id="c-es">🇪🇸 Español</button>' : ''}<button class="chip" id="c-vel">Velocidad 1×</button></div>
+      <button class="boton" id="c-guardar">⭐ Guardar esta frase</button>
+      ${arg.plan ? '<button class="boton primario" id="c-fin">✓ Terminé por hoy</button>' : ''}
+      <h3>Todas las líneas</h3><div class="lineas">${ls.map((l, k) => `<button class="linea" data-l="${k}"><span class="suave chico">${fmt(l.ini)}</span> ${esc(l.txt)}</button>`).join('')}</div>`, { menu: 'practicar' });
+    const vid = $('#vid');
+    const tradDe = k => s.es ? (L.solapada(ls[k], s.es) || {}).txt || '' : '';
+    function mostrar(k) {
+      if (k === cur || k < 0 || k >= ls.length) return;
+      cur = k; s.pos = k; guardar();
+      $('#sub-en').innerHTML = marcar(ls[k].txt, () => '');
+      $('#sub-es').textContent = verEs ? tradDe(k) : '';
+      $('#sub-en').querySelectorAll('.w').forEach(w => w.addEventListener('click', () => { if (vid) vid.pause(); else { corrida++; Nativo.callar(); } globoPalabra(w.dataset.w, ls[k].txt); }));
+      app.querySelectorAll('.linea.act').forEach(x => x.classList.remove('act'));
+      const li = app.querySelector(`[data-l="${k}"]`); if (li) { li.classList.add('act'); li.scrollIntoView({ block: 'nearest' }); }
+    }
+    async function leer(k) { // sin video: voz del sistema; con «pausa en cada línea» lee una sola
+      const yo = ++corrida; $('#c-play').textContent = '⏸';
+      for (; k < ls.length && yo === corrida && vivo(); k++) {
+        mostrar(k); ultimaAccion = ahora();
+        if (!(await Nativo.hablar(ls[k].txt, { acento: P.acento, vel })) || auto) break;
+      }
+      if (yo === corrida && vivo()) $('#c-play').textContent = '▶';
+    }
+    function irA(k) {
+      k = Math.max(0, Math.min(ls.length - 1, k)); mostrar(k);
+      if (vid) { vid.currentTime = ls[k].ini + 0.01; pausado = -1; vid.play().catch(() => {}); } else { Nativo.callar(); leer(k); }
+    }
+    if (vid) {
+      vid.src = VIDEO.url;
+      vid.addEventListener('loadedmetadata', () => { if (s.pos) vid.currentTime = ls[s.pos].ini; }, { once: true });
+      vid.addEventListener('timeupdate', () => {
+        const t = vid.currentTime; ultimaAccion = ahora();
+        if (auto && cur >= 0 && pausado !== cur && !vid.paused && t >= ls[cur].fin - 0.05 && t < ls[cur].fin + 1) { vid.pause(); pausado = cur; return; }
+        let k = -1; for (let j = 0; j < ls.length && ls[j].ini <= t + 0.05; j++) k = j;
+        if (k >= 0) mostrar(k);
+      });
+      vid.addEventListener('play', () => { $('#c-play').textContent = '⏸'; });
+      vid.addEventListener('pause', () => { $('#c-play').textContent = '▶'; });
+    }
+    en('#v-file', inp => { const f = inp.files[0]; if (!f) return; if (VIDEO.url) URL.revokeObjectURL(VIDEO.url); VIDEO = { id: s.id, url: URL.createObjectURL(f) }; reemplazar('ver', arg); }, 'change');
+    en('#c-play', () => { if (vid) return vid.paused ? vid.play().catch(() => {}) : vid.pause(); if ($('#c-play').textContent === '⏸') { corrida++; Nativo.callar(); $('#c-play').textContent = '▶'; } else leer(Math.max(cur, 0)); });
+    en('#c-ant', () => irA(cur - 1)); en('#c-sig', () => irA(cur + 1)); en('#c-rep', () => irA(cur));
+    en('#c-auto', b => { auto = !auto; b.classList.toggle('si', auto); });
+    en('#c-es', b => { verEs = !verEs; b.classList.toggle('si', verEs); $('#sub-es').textContent = verEs && cur >= 0 ? tradDe(cur) : ''; });
+    en('#c-vel', b => { vel = vel === 1 ? 0.75 : vel === 0.75 ? 0.5 : 1; b.textContent = `Velocidad ${vel}×`; if (vid) vid.playbackRate = vel; });
+    en('#c-guardar', () => {
+      if (cur < 0) return aviso('Primero reproduce una línea.');
+      const fr = lista('frases', []);
+      if (!fr.some(x => x.en === ls[cur].txt)) { fr.unshift({ en: ls[cur].txt, es: tradDe(cur), de: s.nombre, f: ahora() }); guardar(); }
+      aviso('⭐ Frase guardada: la practicarás en Manos libres');
+    });
+    en('#c-fin', () => { if (vid) vid.pause(); pasoHecho(arg.plan); });
+    en('.linea', b => irA(+b.dataset.l));
+    mostrar(Math.min(s.pos || 0, ls.length - 1));
+  };
+  PANT.frases = () => {
+    const fr = lista('frases', []);
+    vista('Mis frases', fr.length ? `<p class="suave chico">Frases que guardaste de series y llamadas. Se practican en Manos libres (las que tienen traducción).</p>
+      ${fr.map((f, k) => `<div class="caja fila"><div><b>${esc(f.en)}</b>${f.es ? `<div class="suave chico">${esc(f.es)}</div>` : ''}<div class="suave chico">${esc(f.de || '')}</div></div><div style="flex:0 0 auto">${botonVoz(f.en)}<button class="icono" data-x="${k}" aria-label="Quitar frase">🗑</button></div></div>`).join('')}
+      <button class="boton primario" id="f-manos">🎧 Practicar en manos libres</button>` : '<div class="centro"><div class="grande">⭐</div><p>Todavía no tienes frases. Guárdalas mientras ves una serie o al terminar una llamada.</p></div>', { menu: 'practicar' });
+    enlazarVoz();
+    en('[data-x]', b => { fr.splice(+b.dataset.x, 1); guardar(); pintar(); });
+    en('#f-manos', () => ir('manos', { fuente: 'frases' }));
+  };
+
+  // --- Manos libres: recuerdo graduado (español -> pausa para decirlo -> modelo en inglés) ---
+  PANT.manos = arg => {
+    arg = arg || {};
+    const fr = lista('frases', []).filter(f => f.es);
+    const mazo = palabrasEnEstudio().filter(p => p.ej && p.ej_es && p.ej.split(' ').length <= 14).map(p => ({ en: p.ej, es: p.ej_es }));
+    let fuente = arg.fuente || (fr.length >= 4 ? 'frases' : 'mazo'), verTexto = true, micro = false;
+    vista('Manos libres', `<div class="caja centro"><div class="grande">🎧</div><p><b>Escucha, responde en voz alta y comprueba.</b></p><p class="suave chico">Oirás una frase en español: di en voz alta cómo se dice en inglés antes de que la app te dé la respuesta. Cada frase vuelve varias veces, cada vez más espaciada. Puedes usar audífonos y no mirar la pantalla.</p></div>
+      <label>¿Qué frases?</label><div class="chips" id="m-f"><button class="chip" data-f="mazo">De mis palabras (${mazo.length})</button><button class="chip" data-f="frases">Mis frases guardadas (${fr.length})</button></div>
+      <div class="chips"><button class="chip si" id="m-txt">👀 Mostrar el inglés al presentarla</button><button class="chip" id="m-mic" hidden>🎤 Comprobar con micrófono</button></div>
+      <button class="boton primario" id="m-ir">▶ Empezar (8 frases · unos 6 minutos)</button>`, { menu: 'practicar' });
+    const marcarF = () => app.querySelectorAll('#m-f .chip').forEach(c => c.classList.toggle('si', c.dataset.f === fuente));
+    marcarF();
+    Nativo.hayReconocimiento().then(v => { const b = $('#m-mic'); if (v && b) b.hidden = false; });
+    en('#m-f [data-f]', b => { fuente = b.dataset.f; marcarF(); });
+    en('#m-txt', b => { verTexto = !verTexto; b.classList.toggle('si', verTexto); });
+    en('#m-mic', b => { micro = !micro; b.classList.toggle('si', micro); });
+    en('#m-ir', () => {
+      const base = fuente === 'frases' ? fr : mazo;
+      if (base.length < 2) return aviso(fuente === 'frases' ? 'Guarda al menos 2 frases con traducción, o usa «De mis palabras».' : 'Aprende algunas palabras primero.');
+      sesionManos(L.mezclar(base).slice(0, 8), { verTexto, micro }, arg.plan);
+    });
+  };
+  function sesionManos(items, op, plan) {
+    const seq = L.secuenciaRecuerdo(items.length), mia = pila[pila.length - 1], vivo = () => pila[pila.length - 1] === mia;
+    let pausa = false, saltar = false;
+    vista('Manos libres', `<div class="barra-prog"><div id="m-bar" style="width:0"></div></div>
+      <div class="caja centro manos"><p class="suave chico" id="m-fase"></p><div class="palabra" id="m-es"></div><div class="manos-en" id="m-en"></div><div id="m-dicho"></div></div>
+      <div class="controles"><button class="icono grande-btn" id="m-pausa" aria-label="Pausar">⏸</button><button class="icono" id="m-sig" aria-label="Saltar">⏭</button></div>
+      <button class="boton" id="m-salir">Terminar</button>`, { menu: 'practicar' });
+    const alternar = () => { pausa = !pausa; if (pausa) Nativo.callar(); const b = $('#m-pausa'); if (b) b.textContent = pausa ? '▶' : '⏸'; };
+    const siguiente = () => { saltar = true; Nativo.callar(); };
+    en('#m-pausa', alternar); en('#m-sig', siguiente); en('#m-salir', () => atras());
+    try { if ('mediaSession' in navigator) { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Mi Inglés · Manos libres' }); navigator.mediaSession.setActionHandler('pause', alternar); navigator.mediaSession.setActionHandler('play', alternar); navigator.mediaSession.setActionHandler('nexttrack', siguiente); } } catch (e) { /* opcional */ }
+    const esperar = async ms => { for (let t = 0; vivo() && !saltar && t < ms;) { await sleep(100); if (!pausa) t += 100; } };
+    const decir = async (t, o) => { while (vivo() && !saltar) { while (pausa && vivo()) await sleep(150); ultimaAccion = ahora(); if (await Nativo.hablar(t, o) || !pausa) return; } };
+    const pon = (id, t) => { const el = $('#' + id); if (el) el.textContent = t; };
+    (async () => {
+      for (let p = 0; p < seq.length && vivo(); p++) {
+        saltar = false;
+        const e = seq[p], it = items[e.i], bar = $('#m-bar');
+        if (bar) bar.style.width = p / seq.length * 100 + '%';
+        pon('m-es', it.es); pon('m-en', ''); const md = $('#m-dicho'); if (md) md.innerHTML = '';
+        if (e.k === 0) {
+          pon('m-fase', '🆕 Frase nueva: escucha y repite');
+          await decir(it.es, ES); await esperar(500);
+          if (op.verTexto) pon('m-en', it.en);
+          await decir(it.en, { acento: P.acento, vel: 0.8 }); await esperar(1500 + it.en.length * 40);
+          pon('m-en', it.en); await decir(it.en, { acento: P.acento, vel: 1 }); await esperar(1200 + it.en.length * 40);
+        } else {
+          pon('m-fase', '🧠 ¿Cómo se dice en inglés? Dilo en voz alta');
+          await decir(it.es, ES);
+          if (op.micro && vivo() && !saltar) {
+            pon('m-fase', '🎤 Dilo ahora…');
+            const d = await Nativo.reconocer(P.acento);
+            if (d && vivo()) { const r = L.compararPalabras(it.en, d); const el = $('#m-dicho'); if (el) el.innerHTML = r.map(x => `<span class="palabra-dicha ${x.ok ? 'ok' : 'no'}">${esc(x.w)}</span>`).join(' '); registrar('escucha', L.parecido(it.en, d) >= 0.7); }
+          } else { await esperar(2500 + it.en.length * 60); registrar('escucha', true); }
+          pon('m-en', it.en); await decir(it.en, { acento: P.acento, vel: 1 }); await esperar(1200);
+        }
+      }
+      if (!vivo()) return;
+      guardar();
+      vista('Manos libres', `<div class="centro"><div class="grande">🎧</div><h2>¡Sesión terminada!</h2><p>Practicaste ${items.length} frases, ${seq.length} veces en total.</p></div>
+        <button class="boton primario" id="ok">Continuar</button><button class="boton" id="otra">Otra sesión</button>`, { menu: 'practicar' });
+      en('#ok', () => { if (!pasoHecho(plan)) atras(); }); en('#otra', () => reemplazar('manos', {}));
+    })();
+  }
+
+  // --- Llamadas simuladas: te contestan con voz; respondes hablando o escribiendo ---
+  PANT.llamadas = () => {
+    const h = lista('llamadasHechas', {}), xs = K.llamadas || [];
+    vista('Llamadas', `<div class="caja"><p><b>📞 Conversaciones como llamadas reales.</b></p><p class="suave chico">Te contestan con voz. Respondes hablando (si tu navegador reconoce la voz) o escribiendo. Si te trabas, toca 💡 Ayuda.</p></div>
+      ${L.NIVELES.map(n => { const ys = xs.filter(c => c.nivel === n); return ys.length ? `<h3>${n}${n === P.nivel ? ' · tu nivel' : ''}</h3>${ys.map(c => `<button class="lista-item" data-c="${esc(c.id)}"><span><span class="avatar-chico">${esc(c.avatar || '📞')}</span> <b>${esc(c.titulo)}</b><br><span class="suave chico">${esc(c.quien || '')}</span></span><span>${h[c.id] ? `✓ ${h[c.id].ok}/${h[c.id].n}` : '▶'}</span></button>`).join('')}` : ''; }).join('') || '<p class="suave">Todavía no hay llamadas.</p>'}`, { menu: 'practicar' });
+    en('[data-c]', b => ir('llamada', { id: b.dataset.c }));
+  };
+  PANT.llamada = arg => {
+    const c = (K.llamadas || []).find(x => x.id === arg.id); if (!c) return atras();
+    const mia = pila[pila.length - 1], vivo = () => pila[pila.length - 1] === mia, ELLA = { acento: P.acento, voz: 1, tono: 1.05 };
+    let subt = true, recOk = false;
+    Nativo.hayReconocimiento().then(v => { recOk = v; });
+    vista('Llamada', `<div class="llamada timbre"><div class="avatar-grande pulso" aria-hidden="true">${esc(c.avatar || '📞')}</div><h2>${esc(c.quien || c.titulo)}</h2><p class="suave">${esc(c.titulo)} · ${esc(c.nivel)}</p><p class="chico">${esc(c.contexto || '')}</p>
+      <div class="chips" style="justify-content:center"><button class="chip si" id="l-sub">💬 Ver lo que dice</button></div>
+      <div class="llamar"><button class="redondo rojo" id="l-no" aria-label="Colgar">✕</button><button class="redondo verde" id="l-si" aria-label="Contestar">📞</button></div></div>`, { menu: 'practicar' });
+    en('#l-sub', b => { subt = !subt; b.classList.toggle('si', subt); });
+    en('#l-no', () => atras());
+    en('#l-si', () => enLlamada());
+    function enLlamada() {
+      const t0 = ahora(); let i = 0, ok = 0, fallos = 0, ayudado = false, terminado = false;
+      vista('Llamada', `<div class="llamada"><div class="llamada-cab"><span class="avatar-chico" aria-hidden="true">${esc(c.avatar || '📞')}</span><div style="flex:1"><b>${esc(c.quien || '')}</b><div class="suave chico" id="l-t">0:00</div></div><button class="redondo rojo chico-btn" id="l-colgar" aria-label="Colgar">✕</button></div>
+        <div class="chat" id="chat"></div><div id="l-ctrl"></div></div>`, { menu: 'practicar' });
+      const tick = setInterval(() => { if (!vivo() || terminado) return clearInterval(tick); const el = $('#l-t'); if (el) el.textContent = fmt((ahora() - t0) / 1000); ultimaAccion = ahora(); }, 1000);
+      en('#l-colgar', () => { Nativo.callar(); fin(); });
+      const burbuja = (cl, html) => { const d = document.createElement('div'); d.className = 'burbuja ' + cl; d.innerHTML = html; $('#chat').appendChild(d); d.scrollIntoView({ block: 'end', behavior: 'smooth' }); return d; };
+      async function turno() {
+        if (!vivo() || terminado) return;
+        if (i >= c.turnos.length) { $('#l-ctrl').innerHTML = ''; if (c.cierre) { burbuja('ella', esc(c.cierre)); await Nativo.hablar(c.cierre, ELLA); } return fin(); }
+        const u = c.turnos[i]; fallos = 0; ayudado = false;
+        const b = burbuja('ella', `<span class="dice ${subt ? '' : 'oculto'}">${marcar(u.dice, () => '')}</span>${u.dice_es ? `<div class="trad-l suave chico" hidden>${esc(u.dice_es)}</div>` : ''}`);
+        b.addEventListener('click', () => b.querySelector('.dice').classList.remove('oculto'));
+        b.querySelectorAll('.w').forEach(w => w.addEventListener('click', ev => { if (b.querySelector('.dice.oculto')) return; ev.stopPropagation(); globoPalabra(w.dataset.w, u.dice); }));
+        controles(u, b);
+        await Nativo.hablar(u.dice, ELLA);
+      }
+      function controles(u, b) {
+        $('#l-ctrl').innerHTML = `<div class="fila">${recOk ? '<button class="boton primario" id="l-mic">🎤 Hablar</button>' : ''}<button class="boton ${recOk ? '' : 'primario'}" id="l-esc">⌨️ Escribir</button></div>
+          <div class="fila"><button class="boton" id="l-rep">🔁 Repetir</button><button class="boton" id="l-es">🇪🇸 Traducir</button><button class="boton" id="l-ayuda">💡 Ayuda</button></div><div id="l-extra"></div>`;
+        $('#l-rep').onclick = () => Nativo.hablar(u.dice, ELLA);
+        $('#l-es').onclick = () => { b.querySelector('.dice').classList.remove('oculto'); const t = b.querySelector('.trad-l'); if (t) t.hidden = !t.hidden; else aviso('Esta línea no tiene traducción.'); };
+        $('#l-ayuda').onclick = () => ayuda(u);
+        $('#l-esc').onclick = () => {
+          $('#l-extra').innerHTML = '<form id="l-f" class="fila"><input id="l-in" autocomplete="off" autocapitalize="off" placeholder="Escribe tu respuesta en inglés" aria-label="Tu respuesta"><button class="boton primario" style="flex:0 0 96px;margin:4px 0 12px">Enviar</button></form>';
+          $('#l-in').focus();
+          $('#l-f').onsubmit = ev => { ev.preventDefault(); const v = $('#l-in').value.trim(); if (v) responder(u, v); };
+        };
+        const mic = $('#l-mic');
+        if (mic) mic.onclick = async () => {
+          mic.disabled = true; mic.textContent = '🎤 Te escucho…'; Nativo.callar();
+          const d = await Nativo.reconocer(P.acento);
+          if (!vivo() || terminado) return;
+          mic.disabled = false; mic.textContent = '🎤 Hablar';
+          if (d) responder(u, d); else aviso('No te escuché. Prueba otra vez o escribe.');
+        };
+      }
+      function ayuda(u) {
+        ayudado = true;
+        $('#l-extra').innerHTML = `<p class="suave chico">💡 ${esc(u.pista || 'Puedes decir:')}</p>${u.respuestas.map((r, k) => `<button class="opcion" data-r="${k}"><b>${esc(r.en)}</b>${r.es ? `<br><span class="suave chico">${esc(r.es)}</span>` : ''}</button>`).join('')}<p class="suave chico">Toca una vez para escucharla y dila tú. Tócala otra vez para usarla.</p>`;
+        $('#l-extra').querySelectorAll('[data-r]').forEach(x => { let veces = 0; x.onclick = () => { const r = u.respuestas[+x.dataset.r]; if (++veces >= 2) return responder(u, r.en); Nativo.hablar(r.en, { acento: P.acento, vel: 0.9 }); }; });
+      }
+      function responder(u, texto) {
+        if (terminado) return;
+        const bien = L.cumpleRespuesta(texto, u.respuestas) >= 0.6;
+        burbuja('yo ' + (bien ? 'bien' : 'mal'), `${esc(texto)}${bien ? ' ✓' : ''}`);
+        registrar('conversacion', bien && !ayudado);
+        if (bien) { if (!ayudado) ok++; i++; $('#l-ctrl').innerHTML = ''; setTimeout(turno, 700); return; }
+        fallos++;
+        burbuja('nota', fallos >= 2 ? 'Mira estas ideas 👇' : `Casi. ${esc(u.pista || 'Intenta decirlo de otra forma.')}`);
+        if (fallos >= 2) ayuda(u);
+      }
+      function fin() {
+        if (terminado || !vivo()) return; terminado = true; clearInterval(tick);
+        const n = c.turnos.length, h = lista('llamadasHechas', {}); h[c.id] = { ok, n, f: ahora() }; guardar();
+        vista('Llamada terminada', `<div class="centro"><div class="grande">${ok / n >= 0.7 ? '🌟' : '📞'}</div><h2>${ok} de ${n} respuestas sin ayuda</h2><p>Duración: ${fmt((ahora() - t0) / 1000)}</p><p class="suave">${ok / n >= 0.7 ? '¡Excelente conversación!' : 'Repite la llamada: cada vez te saldrá más fácil.'}</p></div>
+          <button class="boton primario" id="ok">Continuar</button><button class="boton" id="otra">Repetir llamada</button>`, { menu: 'practicar' });
+        en('#ok', () => { if (!pasoHecho(arg.plan)) atras(); }); en('#otra', () => reemplazar('llamada', { id: c.id }));
+      }
+      turno();
+    }
+  };
+
+  // --- Corrige el error: toca la palabra incorrecta ---
+  PANT.corregir = arg => {
+    arg = arg || {};
+    const pool = (K.errores || []).filter(nivelOk); if (!pool.length) { aviso('Todavía no hay ejercicios de este tipo.'); return atras(); }
+    const ronda = L.mezclar(pool).slice(0, 10); let i = 0, ok = 0;
+    const paso = () => {
+      if (i >= ronda.length) {
+        P.corregidos = (P.corregidos || 0) + ok; guardar();
+        vista('Corrige el error', `<div class="centro"><div class="grande">${ok / ronda.length >= 0.7 ? '🏆' : '💪'}</div><h2>${ok} de ${ronda.length}</h2><p>${ok / ronda.length >= 0.7 ? '¡Tienes buen ojo!' : 'Estos errores son muy comunes: repítelo otro día.'}</p></div>
+          <button class="boton primario" id="ok">Continuar</button><button class="boton" id="otra">Otra ronda</button>`, { menu: 'practicar' });
+        en('#ok', () => { if (!pasoHecho(arg.plan)) atras(); }); en('#otra', () => reemplazar('corregir', {}));
+        return;
+      }
+      const e = ronda[i], { tokens, malos } = L.tokensError(e.mal, e.error); let intentos = 0;
+      vista('Corrige el error', `<div class="barra-prog"><div style="width:${i / ronda.length * 100}%"></div></div><p class="suave chico">${i + 1} de ${ronda.length} · ${esc(e.nivel)}</p>
+        <h2>🧩 Toca la palabra que está mal</h2><div class="ficha-palabra tokens">${tokens.map((t, k) => `<button data-t="${k}">${esc(t)}</button>`).join('')}</div><div id="r"></div>`, { menu: 'practicar' });
+      en('[data-t]', b => {
+        const bien = malos.includes(+b.dataset.t);
+        if (!bien && ++intentos < 2) { b.classList.add('mal-t'); b.disabled = true; aviso('Esa no. Busca otra.'); return; }
+        if (bien && !intentos) ok++;
+        registrar('gramatica', bien && !intentos);
+        app.querySelectorAll('[data-t]').forEach(x => { x.disabled = true; if (malos.includes(+x.dataset.t)) x.classList.add('error-t'); });
+        $('#r').innerHTML = `<div class="respuesta ${bien ? 'bien' : 'mal'}"><b>${bien ? '¡Bien visto!' : 'El error estaba aquí'}</b><p>✅ ${esc(e.bien)} ${botonVoz(e.bien)}</p>${e.exp ? `<p class="chico">${esc(e.exp)}</p>` : ''}</div><button class="boton primario" id="sig">Continuar</button>`;
+        enlazarVoz($('#r')); voz(e.bien); en('#sig', () => { i++; paso(); });
+      });
+    };
+    paso();
+  };
+
+  // --- Historias con voces: diálogos de la biblioteca, cada personaje con su voz ---
+  PANT.voces = () => {
+    const xs = K.textos.filter(esDialogo);
+    vista('Historias con voces', `<div class="caja"><p><b>🎭 Diálogos leídos con una voz para cada personaje.</b></p><p class="suave chico">Toca ▶ Escuchar. Mantén presionada una línea para oírla sola y toca una palabra para traducirla. Si tu equipo tiene varias voces en inglés, cada personaje suena distinto.</p></div>
+      ${L.NIVELES.map(n => { const ys = xs.filter(t => t.nivel === n); return ys.length ? `<h3>${n}</h3>${ys.map(t => `<button class="lista-item" data-t="${esc(t.id)}"><span><b>${esc(t.titulo)}</b><br><span class="suave chico">${esc(t.titulo_es || '')}</span></span><span>${P.leidos[t.id] ? '✓' : '▶'}</span></button>`).join('')}` : ''; }).join('') || '<p class="suave">Todavía no hay diálogos.</p>'}`, { menu: 'practicar' });
+    en('[data-t]', b => ir('leer', { id: b.dataset.t }));
+  };
+
   // ---------- Progreso ----------
   function logros() {
     const d = dominadas(), rm = Math.max(P.rachaMax || 0, L.racha(P.dias, P.meta, hoy())), lei = Object.keys(P.leidos).length, gr = K.lecciones.filter(l => leccionHecha(l.id)).length;
     return [['📗', '100 palabras', d >= 100], ['📘', '500 palabras', d >= 500], ['📕', '1 000 palabras', d >= 1000], ['🔥', 'Racha de 7', rm >= 7], ['🔥', 'Racha de 30', rm >= 30], ['🏅', 'Racha de 100', rm >= 100],
-      ['📖', 'Primera lectura', lei >= 1], ['📚', '10 lecturas', lei >= 10], ['✏️', '10 reglas', gr >= 10], ['⏱', '20 contra reloj', (P.mejorReloj || 0) >= 20]];
+      ['📖', 'Primera lectura', lei >= 1], ['📚', '10 lecturas', lei >= 10], ['✏️', '10 reglas', gr >= 10], ['⏱', '20 contra reloj', (P.mejorReloj || 0) >= 20],
+      ['📞', 'Primera llamada', Object.keys(lista('llamadasHechas', {})).length >= 1], ['☎️', '10 llamadas', Object.keys(lista('llamadasHechas', {})).length >= 10],
+      ['🎬', 'Primera serie', lista('series', []).length >= 1], ['⭐', '20 frases', lista('frases', []).length >= 20], ['🧩', '50 errores corregidos', (P.corregidos || 0) >= 50]];
   }
   PANT.progreso = () => {
     const r = L.racha(P.dias, P.meta, hoy()); P.rachaMax = Math.max(P.rachaMax || 0, r);
     const dias7 = [...Array(7)].map((_, k) => L.menosDias(hoy(), 6 - k)), max7 = Math.max(P.meta * 60, ...dias7.map(f => P.dias[f] || 0));
     const sumar = n => Math.round([...Array(n)].reduce((s, _, k) => s + (P.dias[L.menosDias(hoy(), k)] || 0), 0) / 60);
     const desde = L.menosDias(hoy(), 30), h30 = P.hist.filter(x => x.f >= desde);
-    const habs = [['vocabulario', 'Vocabulario'], ['gramatica', 'Gramática'], ['escucha', 'Escucha'], ['lectura', 'Lectura'], ['escritura', 'Escritura'], ['pronunciacion', 'Pronunciación']];
+    const habs = [['vocabulario', 'Vocabulario'], ['gramatica', 'Gramática'], ['escucha', 'Escucha'], ['lectura', 'Lectura'], ['escritura', 'Escritura'], ['pronunciacion', 'Pronunciación'], ['conversacion', 'Conversación']];
     const enNivel = VOCAB.filter(p => p.nivel === P.nivel), domNivel = enNivel.filter(p => { const t = P.tarjetas[p.en.toLowerCase()]; return t && L.dominada(t); }).length;
     const semanas = 26, inicio = L.menosDias(hoy(), semanas * 7 - 1 + ((new Date().getDay() + 6) % 7) - 6);
     const celdas = [...Array(semanas * 7)].map((_, k) => { const f = L.menosDias(inicio, -k); const s = P.dias[f] || 0; return f > hoy() ? '<i style="visibility:hidden"></i>' : `<i class="${s >= P.meta * 60 ? 'n2' : s > 0 ? 'n1' : ''}" title="${f}"></i>`; }).join('');
@@ -821,6 +1161,7 @@
       <h3>Estudio</h3><label for="a-nue">Palabras nuevas por día</label><input id="a-nue" type="number" min="0" max="50" value="${P.nuevasDia}">
       <label for="a-rep">Repasos máximos por día</label><input id="a-rep" type="number" min="10" max="500" value="${P.repasosMax}">
       <label>Tipos de tarjeta</label><div class="chips" id="a-mod">${[['en-es', 'Inglés → español'], ['es-en', 'Español → inglés'], ['escuchar', 'Escuchar']].map(([k, t]) => `<button class="chip ${P.modos.includes(k) ? 'si' : ''}" data-m="${k}">${t}</button>`).join('')}</div>
+      <label>Caminos en el plan diario <span class="suave chico">(uno distinto cada día, desde mañana)</span></label><div class="chips" id="a-cam">${CAMINOS.filter(c => CAMINOS_PLAN.includes(c.id)).map(c => `<button class="chip ${(P.caminos || CAMINOS_PLAN).includes(c.id) ? 'si' : ''}" data-c="${c.id}">${c.e} ${c.t}</button>`).join('')}</div>
       <h3>Voz</h3><label for="a-ac">Acento</label>${sel('a-ac', [['en-US', 'Estados Unidos'], ['en-GB', 'Reino Unido']], P.acento)}
       <label for="a-vel">Velocidad</label>${sel('a-vel', [[0.6, 'Lenta (0.6×)'], [0.8, 'Media (0.8×)'], [1, 'Normal (1×)']], P.vel)}
       <label><input type="checkbox" id="a-auto" style="width:auto" ${P.autoVoz ? 'checked' : ''}> Leer cada tarjeta en voz alta</label>
@@ -828,7 +1169,7 @@
       <h3>Pantalla</h3><label for="a-tema">Tema</label>${sel('a-tema', [['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']], P.tema)}
       <label for="a-let">Tamaño de letra</label>${sel('a-let', [[0.9, 'Pequeña'], [1, 'Normal'], [1.15, 'Grande'], [1.3, 'Muy grande']], P.letra)}
       <h3>Recordatorio</h3>${Nativo.esApk() ? `<label><input type="checkbox" id="a-av-on" style="width:auto" ${P.aviso ? 'checked' : ''}> Avisarme si no he practicado</label>
-      <input id="a-hora" type="time" value="${esc(P.aviso || '19:00')}" aria-label="Hora del aviso">` : '<p class="suave chico">Los recordatorios diarios solo funcionan en la app de Android (APK). En la versión web, pon una alarma en tu teléfono.</p>'}
+      <input id="a-hora" type="time" value="${esc(P.aviso || '19:00')}" aria-label="Hora del aviso">` : '<p class="suave chico">La versión web no puede avisarte a una hora fija. Pon una alarma diaria en tu teléfono.</p>'}
       <h3>Datos y copia de seguridad</h3>
       <p class="suave chico">${Nativo.esApk() ? `Última copia automática: ${P.ultimaCopia ? new Date(P.ultimaCopia).toLocaleDateString('es-DO') : 'ninguna'}. Se guardan en Documentos/MiIngles (las 4 más nuevas).` : `Último respaldo: ${P.ultimaCopia ? new Date(P.ultimaCopia).toLocaleDateString('es-DO') : 'ninguno'}. En la web el archivo va a Descargas; la app te lo recuerda cada semana.`}</p>
       <label><input type="checkbox" id="a-cif" style="width:auto" ${P.cifrar ? 'checked' : ''}> Proteger los respaldos con mi PIN</label>
@@ -847,6 +1188,7 @@
     cambio('a-nue', el => { P.nuevasDia = Math.max(0, Math.min(50, +el.value || 0)); });
     cambio('a-rep', el => { P.repasosMax = Math.max(10, Math.min(500, +el.value || 100)); });
     en('#a-mod [data-m]', b => { b.classList.toggle('si'); const m = [...app.querySelectorAll('#a-mod .si')].map(c => c.dataset.m); if (!m.length) { b.classList.add('si'); return; } P.modos = m; guardar(); });
+    en('#a-cam [data-c]', b => { b.classList.toggle('si'); const m = [...app.querySelectorAll('#a-cam .si')].map(c => c.dataset.c); if (!m.length) { b.classList.add('si'); return; } P.caminos = m; guardar(); });
     cambio('a-ac', el => { P.acento = el.value; });
     cambio('a-vel', el => { P.vel = +el.value; });
     cambio('a-auto', el => { P.autoVoz = el.checked; });

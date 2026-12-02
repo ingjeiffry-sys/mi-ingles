@@ -93,6 +93,51 @@
   const mezclar = (a, rnd = Math.random) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const palabrasPorMeta = m => ({ 5: 5, 10: 7, 15: 10, 20: 12 })[m] || 7;
 
-  const L = { DIA, MIN, NIVELES, nuevaTarjeta, repasar, dominada, dificil, fecha, menosDias, racha, candidatos, buscar, nivelPrueba, normalizar, compararPalabras, parecido, mezclar, palabrasPorMeta };
+  // ---- Subtítulos .srt / .vtt -> [{ini, fin, txt}] en segundos ----
+  const segundos = s => { const m = String(s).match(/(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})/); return m ? (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4].padEnd(3, '0')) / 1000 : NaN; };
+  function leerSubtitulos(texto) {
+    const out = [];
+    for (const bloque of String(texto).replace(/^﻿/, '').replace(/\r/g, '').split(/\n\s*\n/)) {
+      const ls = bloque.split('\n'), k = ls.findIndex(l => l.includes('-->')); if (k < 0) continue;
+      const [a, b] = ls[k].split('-->'), ini = segundos(a), fin = segundos(b);
+      const txt = ls.slice(k + 1).join(' ').replace(/<[^>]+>/g, '').replace(/\{[^}]*\}/g, '').replace(/\s+/g, ' ').trim();
+      if (!isNaN(ini) && !isNaN(fin) && txt) out.push({ ini, fin, txt });
+    }
+    return out.sort((x, y) => x.ini - y.ini);
+  }
+  // La línea de la otra lista que más se solapa en el tiempo (subtítulo en español de una línea en inglés).
+  function solapada(linea, lista) {
+    let mejor = null, max = 0;
+    for (const x of lista || []) { const s = Math.min(linea.fin, x.fin) - Math.max(linea.ini, x.ini); if (s > max) { max = s; mejor = x; } }
+    return mejor;
+  }
+
+  // ---- Recuerdo graduado (manos libres): cada frase vuelve a los 0, 2, 5 y 10 turnos de su presentación ----
+  function secuenciaRecuerdo(n, saltos = [0, 2, 5, 10]) {
+    const ev = [];
+    for (let i = 0; i < n; i++) saltos.forEach((s, k) => ev.push({ i, k, t: i * 2 + s }));
+    return ev.sort((a, b) => a.t - b.t || b.k - a.k);
+  }
+
+  // ---- Llamadas: ¿lo dicho vale como respuesta? 1 si trae todas las palabras clave de alguna respuesta; si no, el mejor parecido ----
+  function cumpleRespuesta(dicho, respuestas) {
+    const ws = new Set(normalizar(dicho).split(' ')); let mejor = 0;
+    for (const r of respuestas) {
+      const cl = (r.clave || []).map(normalizar).filter(Boolean);
+      if (cl.length && cl.every(k => k.split(' ').every(x => ws.has(x)))) return 1;
+      mejor = Math.max(mejor, parecido(r.en, dicho));
+    }
+    return mejor;
+  }
+
+  // ---- Corrige el error: palabras de la oración y cuáles forman el error ----
+  function tokensError(mal, error) {
+    const ini = mal.indexOf(error), fin = ini + error.length, tokens = [], malos = [];
+    const re = /\S+/g; let m;
+    while ((m = re.exec(mal))) { if (ini >= 0 && m.index < fin && m.index + m[0].length > ini) malos.push(tokens.length); tokens.push(m[0]); }
+    return { tokens, malos };
+  }
+
+  const L = { DIA, MIN, NIVELES, nuevaTarjeta, repasar, dominada, dificil, fecha, menosDias, racha, candidatos, buscar, nivelPrueba, normalizar, compararPalabras, parecido, mezclar, palabrasPorMeta, leerSubtitulos, solapada, secuenciaRecuerdo, cumpleRespuesta, tokensError };
   if (typeof module !== 'undefined' && module.exports) module.exports = L; else raiz.Logica = L;
 })(this);
