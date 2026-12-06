@@ -5,10 +5,29 @@ window.Nativo = (function () {
   const esApk = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   const CARPETA = 'MiIngles';
 
-  // ---- Voz (Text-to-Speech del teléfono) ----
-  let token = 0;
+  // ---- Voz: primero grabaciones humanas (Edge-TTS, voz/<clave>.mp3); si no hay, la voz más natural del equipo ----
+  let token = 0, audio = null;
+  const claveVoz = t => { let h = 0x811c9dc5; const s = String(t).trim().toLowerCase().replace(/\s+/g, ' '); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
+  const GRAB = new Set(self.VOCES || []);
+  const tieneGrabacion = t => GRAB.has(claveVoz(t));
+  // Puntaje de una voz del sistema: las neuronales/naturales suenan humanas; las «compactas» o eSpeak, robóticas
+  const puntaje = v => (/natural|neural|online|premium|enhanced|siri|wavenet/i.test(v.name) ? 10 : 0) + (/google/i.test(v.name) ? 5 : 0) + (v.localService ? 0 : 2) - (/espeak|compact|desktop|robot/i.test(v.name) ? 8 : 0);
+  function grabacion(k, rate, mio) {
+    return new Promise(ok => {
+      audio = new Audio('voz/' + k + '.mp3'); audio.playbackRate = rate; audio.preservesPitch = true;
+      audio.onended = () => ok(mio === token); audio.onerror = () => ok(null); // null = probar con la voz del sistema
+      audio.play().catch(() => ok(null));
+    });
+  }
   async function hablar(texto, op = {}) {
     const lang = op.acento || 'en-US', rate = op.vel || 1, mio = ++token;
+    if (audio) { audio.pause(); audio = null; }
+    const k = claveVoz(op.voz != null ? op.voz + '|' + texto : texto); // personajes (op.voz = número) tienen su propia grabación
+    if (lang === 'en-US' && GRAB.has(k)) { // shortcut: grabaciones solo en acento de EE. UU.; en-GB usa la mejor voz del equipo
+      if (window.speechSynthesis) speechSynthesis.cancel();
+      const r = await grabacion(k, rate, mio);
+      if (r !== null) return r;
+    }
     const T = P().TextToSpeech;
     if (T) { try { await T.speak({ text: texto, lang, rate, category: 'playback' }); } catch (e) { console.warn('voz', e); return false; } return mio === token; }
     if (!window.speechSynthesis) return false;
@@ -16,7 +35,7 @@ window.Nativo = (function () {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(texto);
       u.lang = lang; u.rate = rate; u.pitch = op.tono || 1;
-      const todas = speechSynthesis.getVoices(), mismo = todas.filter(x => x.lang.replace('_', '-') === lang);
+      const todas = speechSynthesis.getVoices().slice().sort((a, b) => puntaje(b) - puntaje(a)), mismo = todas.filter(x => x.lang.replace('_', '-') === lang);
       // op.voz = número de personaje: elige otra voz del idioma (cualquier acento) para diálogos y llamadas
       const vs = op.voz != null ? todas.filter(x => x.lang.toLowerCase().startsWith(lang.slice(0, 2))) : mismo;
       const v = vs.length ? vs[(op.voz || 0) % vs.length] : null;
@@ -25,7 +44,7 @@ window.Nativo = (function () {
       speechSynthesis.speak(u);
     });
   }
-  function callar() { token++; const T = P().TextToSpeech; if (T) T.stop().catch(() => {}); else if (window.speechSynthesis) speechSynthesis.cancel(); }
+  function callar() { token++; if (audio) { audio.pause(); audio = null; } const T = P().TextToSpeech; if (T) T.stop().catch(() => {}); else if (window.speechSynthesis) speechSynthesis.cancel(); }
   const hayVoz = () => !!(P().TextToSpeech || window.speechSynthesis);
 
   // ---- Reconocimiento de voz: devuelve el texto oído, o null ----
@@ -111,5 +130,5 @@ window.Nativo = (function () {
     } catch (e) { console.warn('avisos', e); return 'error'; }
   }
 
-  return { esApk, hablar, callar, hayVoz, hayReconocimiento, reconocer, grabar, pararGrabacion, guardarArchivo, limpiarCopias, compartir, programarAvisos };
+  return { esApk, hablar, callar, claveVoz, tieneGrabacion, hayVoz, hayReconocimiento, reconocer, grabar, pararGrabacion, guardarArchivo, limpiarCopias, compartir, programarAvisos };
 })();

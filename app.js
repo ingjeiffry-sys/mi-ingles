@@ -1,7 +1,7 @@
 // Mi Inglés: pantallas y flujo. Todo local: el perfil vive en IndexedDB (db.js) y el contenido en contenido.js.
 (function () {
   'use strict';
-  const APP_VERSION = '3.0.0';
+  const APP_VERSION = '3.3.0';
   const L = window.Logica, K = window.CONTENIDO || { palabras: [], textos: [], lecciones: [], prueba: [], pares: [], irregulares: [] };
   const $ = s => document.querySelector(s);
   const app = $('#app');
@@ -96,6 +96,7 @@
     if (P && P.tema !== 'auto') r.dataset.tema = P.tema; else delete r.dataset.tema;
     r.style.setProperty('--letra', P ? P.letra : 1);
     Coti.activo = !P || P.sonidos !== false;
+    if (P && P.modo === 'nino') r.dataset.modo = 'nino'; else delete r.dataset.modo;
   }
 
   // ---------- Entrada, PIN y creación ----------
@@ -138,9 +139,10 @@
   };
 
   PANT.crear = () => {
-    const sel = { avatar: AVATARES[0], meta: 10, intereses: [] };
+    const sel = { avatar: AVATARES[0], meta: 10, intereses: [], modo: 'adulto' };
     vista('Crear cuenta', `<form id="f">
       <label for="nom">Tu nombre</label><input id="nom" maxlength="30" required autocomplete="off">
+      <label>¿Quién va a practicar?</label><div class="chips" id="mo"><button type="button" class="chip si" data-mo="adulto">🧑 Joven o adulto (13+)</button><button type="button" class="chip" data-mo="nino">🧒 Niño o niña</button></div>
       <label>Avatar</label><div class="chips" id="av">${AVATARES.map((a, i) => `<button type="button" class="chip ${i ? '' : 'si'}" data-a="${a}" style="font-size:1.3rem">${a}</button>`).join('')}</div>
       <label for="p1">PIN de 4 a 6 números</label><input id="p1" type="password" inputmode="numeric" class="pin" maxlength="6" pattern="[0-9]{4,6}" required autocomplete="off">
       <label for="p2">Repite el PIN</label><input id="p2" type="password" inputmode="numeric" class="pin" maxlength="6" required autocomplete="off">
@@ -149,6 +151,7 @@
       <p id="msg" class="chico" role="alert" style="color:var(--mal)"></p>
       <button class="boton primario">Crear cuenta</button></form>
       <p class="suave chico">Tu cuenta y tu progreso se guardan solo en este teléfono. Haz respaldos desde Ajustes.</p>`, { sinAjustes: true });
+    en('#mo [data-mo]', b => { sel.modo = b.dataset.mo; app.querySelectorAll('#mo .chip').forEach(c => c.classList.toggle('si', c === b)); });
     en('#av [data-a]', b => { sel.avatar = b.dataset.a; app.querySelectorAll('#av .chip').forEach(c => c.classList.toggle('si', c === b)); });
     en('#me [data-m]', b => { sel.meta = +b.dataset.m; app.querySelectorAll('#me .chip').forEach(c => c.classList.toggle('si', c === b)); });
     en('#in [data-i]', b => { b.classList.toggle('si'); sel.intereses = [...app.querySelectorAll('#in .si')].map(c => c.dataset.i); });
@@ -159,7 +162,7 @@
       if (!/^\d{4,6}$/.test(p1)) return (msg.textContent = 'El PIN debe tener de 4 a 6 números.');
       if (p1 !== p2) return (msg.textContent = 'Los dos PIN no coinciden.');
       if ((await DB.listar()).length >= 5) return (msg.textContent = 'Ya hay 5 perfiles en este teléfono.');
-      P = perfilNuevo(nom, sel.avatar, await Cripto.hashPin(p1), sel.meta, sel.intereses);
+      P = perfilNuevo(nom, sel.avatar, await Cripto.hashPin(p1), sel.meta, sel.intereses); P.modo = sel.modo; P.inicioPend = true; // falta elegir nivel: si cierra la app, al volver sigue aquí
       PIN = p1; await guardar(true);
       ir('nivel', null, true);
     }, 'submit');
@@ -170,24 +173,26 @@
       <button class="boton primario" id="prueba">Hacer la prueba de nivel</button>
       <h3>O elige tu nivel</h3>${[['A1', 'Principiante: casi no sé inglés'], ['A2', 'Básico: frases sencillas'], ['B1', 'Intermedio: me defiendo en temas conocidos'], ['B2', 'Intermedio alto: leo noticias y artículos'], ['C1', 'Avanzado: casi todo, con matices']].map(([n, t]) => `<button class="lista-item" data-n="${n}"><b>${n}</b><span class="suave" style="flex:1;padding-left:10px">${t}</span></button>`).join('')}`, { sinMenu: true });
     en('#prueba', () => ir('prueba'));
-    en('[data-n]', b => { P.nivel = b.dataset.n; guardar(); abrirSesion(); });
+    en('[data-n]', b => { P.nivel = b.dataset.n; delete P.inicioPend; delete P.pruebaAv; guardar(true); abrirSesion(); });
   };
 
   PANT.prueba = arg => {
-    const preguntas = K.prueba.slice(), resp = []; let i = 0;
-    const examen = arg && arg.examen;
+    const examen = arg && arg.examen, av = !examen && P.pruebaAv; // avance guardado de la prueba inicial
+    const preguntas = K.prueba.slice(), resp = av ? av.resp.slice() : []; let i = av ? av.i : 0;
     if (!preguntas.length) { aviso('La prueba no está disponible'); return abrirSesion(); }
     const paso = () => {
       if (i >= preguntas.length) {
         const n = L.nivelPrueba(resp), antes = P.nivel, sube = L.NIVELES.indexOf(n) > L.NIVELES.indexOf(antes);
         if (!examen || sube) P.nivel = n;
-        guardar();
+        if (!examen) { delete P.inicioPend; delete P.pruebaAv; }
+        guardar(true);
         vista('Resultado', `<div class="centro"><div class="grande">🎯</div><h2>Tu nivel: ${esc(P.nivel)}</h2><p>Acertaste ${resp.filter(r => r.ok).length} de ${resp.length}.</p>
           ${examen ? `<p>${sube ? `¡Subiste de ${esc(antes)} a ${esc(n)}!` : 'Sigue practicando en tu nivel actual y vuelve a intentarlo en unas semanas.'}</p>` : '<p class="suave">Puedes cambiarlo cuando quieras en Ajustes.</p>'}</div>
           <button class="boton primario" id="ok">Empezar</button>`, { sinMenu: true });
         en('#ok', () => abrirSesion()); return;
       }
       const q = preguntas[i];
+      if (!examen) { P.pruebaAv = { i, resp: resp.slice() }; guardar(true); } // al instante: puede recargar en cualquier momento
       vista('Prueba de nivel', `<div class="barra-prog"><div style="width:${i / preguntas.length * 100}%"></div></div><p class="suave chico">Pregunta ${i + 1} de ${preguntas.length}</p>
         <h2>${esc(q.p)}</h2>${q.op.map((o, k) => `<button class="opcion" data-k="${k}">${esc(o)}</button>`).join('')}
         <button class="boton" id="nose" style="margin-top:12px">No lo sé</button>`, { sinMenu: true });
@@ -199,6 +204,10 @@
 
   async function abrirSesion() {
     aplicarApariencia();
+    if (P.inicioPend) { // no terminó de elegir nivel (cerró la app o recargó): retoma la prueba o la elección
+      if (P.pruebaAv) aviso(`Seguimos tu prueba en la pregunta ${P.pruebaAv.i + 1}`);
+      return ir(P.pruebaAv ? 'prueba' : 'nivel', null, true);
+    }
     ir('inicio', null, true);
     reprogramarAvisos();
     copiaAutomatica();
@@ -246,7 +255,7 @@
     const plan = planHoy(); plan.hechos[id] = true; guardar();
     const sig = plan.pasos.find(s => !plan.hechos[s.id]);
     if (sig) { Coti.sonar('paso'); aviso('¡Paso completado!'); correrPaso(sig.id); }
-    else { aviso('¡Terminaste el plan de hoy!'); ir('inicio', null, true); Coti.celebrar(); }
+    else { P.monedas = (P.monedas || 0) + 20; guardar(); aviso('¡Terminaste el plan de hoy! +20 🪙'); ir('inicio', null, true); Coti.celebrar(); }
     return true;
   }
 
@@ -256,9 +265,11 @@
     const pideRespaldo = !Nativo.esApk() && ahora() - (P.ultimaCopia || P.creado) > 7 * L.DIA; // en la web no hay copia automática: se recuerda
     vista('Ciguapp', `${pideRespaldo ? '<div class="caja fila" style="border-color:var(--acento)"><span class="chico">💾 Haz tu respaldo semanal para no perder tu progreso.</span><button class="boton primario" id="resp" style="margin:0;flex:0 0 110px">Respaldar</button></div>' : ''}
       ${instalable() ? '<button class="boton" id="instalar">📲 Instalar Ciguapp en este equipo</button>' : ''}
+      ${P.modo === 'nino' ? `<div class="saludo-coti"><img src="coti.svg" class="coti-mediano" alt="Cotí"><div class="globo-coti">${sig ? `¡Vamos, ${esc(P.nombre)}! Hoy toca: ${esc(sig.t)}` : `¡Lo lograste, ${esc(P.nombre)}! 🎉`}</div></div>` : ''}
       <div class="caja fila"><div class="anillo" style="--p:${pct}" aria-label="${pct} por ciento de la meta de hoy"><div>${pct}%</div></div>
       <div><p style="margin:0" class="suave chico">Hola, ${esc(P.nombre)} ${esc(P.avatar)}</p><div class="dato">🔥 ${r} ${r === 1 ? 'día' : 'días'}</div>
-      <p class="suave chico" style="margin:0">${Math.floor(segHoy() / 60)} de ${P.meta} min hoy · Nivel ${esc(P.nivel)} · ⭐ ${xp()} XP</p></div></div>
+      <p class="suave chico" style="margin:0">${Math.floor(segHoy() / 60)} de ${P.meta} min hoy · Nivel ${esc(P.nivel)} · ⭐ ${xp()} XP · 🪙 ${P.monedas || 0}</p></div></div>
+      ${JUEGOS ? `<button class="acceso islas-boton" data-islas><span class="emoji" aria-hidden="true">🏝️</span><b>Islas de juegos</b><span>${JUEGOS.diaria().cofre ? 'Cofre de hoy abierto ✓' : `Partida del día: ${JUEGOS.diaria().hechos.length} de 3 · 🎁 cofre`}</span></button>` : ''}
       <div class="caja"><h3 style="margin-top:0">Plan de hoy</h3><ul class="pasos">${plan.pasos.map(s => `<li class="${plan.hechos[s.id] ? 'hecho' : ''}"><span>${esc(s.t)}</span><span>${plan.hechos[s.id] ? '✓' : ''}</span></li>`).join('')}</ul>
       <div style="height:12px"></div>${sig ? `<button class="boton primario" id="seguir">${Object.keys(plan.hechos).length ? 'Continuar' : 'Empezar'}: ${esc(sig.t)}</button>` : '<p class="centro">✅ ¡Plan de hoy completo! Practica lo que quieras.</p>'}</div>
       <h3 class="seccion">Caminos para aprender</h3>
@@ -268,6 +279,7 @@
       </div>`, { menu: 'inicio' });
     en('#seguir', () => correrPaso(sig.id));
     en('[data-c]', b => irCamino(b.dataset.c));
+    en('[data-islas]', () => ir('islas'));
     en('#resp', () => exportar());
     en('#instalar', () => instalar());
     en('[data-ir]', b => {
@@ -573,17 +585,19 @@
   }
 
   PANT.practicar = () => {
-    vista('Practicar', `<h3 class="seccion">Caminos para aprender</h3><div class="rejilla caminos">${CAMINOS.map(tarjetaCamino).join('')}</div>
+    vista('Practicar', `<button class="acceso islas-boton" data-islas><span class="emoji" aria-hidden="true">🏝️</span><b>Islas de juegos</b><span>5 juegos · monedas, estrellas y cofres</span></button>
+      <h3 class="seccion">Caminos para aprender</h3><div class="rejilla caminos">${CAMINOS.filter(c => c.id !== 'charla' || P.modo !== 'nino').map(tarjetaCamino).join('')}</div>
       <h3 class="seccion">Ejercicios</h3><div class="rejilla caminos">
       <button class="acceso camino" data-m="mixta"><span class="emoji" aria-hidden="true">🎯</span><b>Sesión mixta</b><span>12 ejercicios variados</span></button>
       <button class="acceso camino" data-m="reloj"><span class="emoji" aria-hidden="true">⏱️</span><b>Contra reloj</b><span>60 s · récord ${P.mejorReloj || 0}</span></button>
-      <button class="acceso camino" data-m="errores"><span class="emoji" aria-hidden="true">🩹</span><b>Repaso de errores</b><span>Lo que más fallas</span></button>
+      <button class="acceso camino" data-ir="cuaderno"><span class="emoji" aria-hidden="true">📒</span><b>Cuaderno de errores</b><span>${(P.cuaderno || []).length} anotados</span></button>
       <button class="acceso camino" data-m="conjugar"><span class="emoji" aria-hidden="true">🔤</span><b>Conjugar verbos</b><span>Irregulares</span></button>
       <button class="acceso camino" data-ir="gramatica"><span class="emoji" aria-hidden="true">✏️</span><b>Gramática</b><span>${K.lecciones.length} reglas</span></button>
       <button class="acceso camino" data-ir="frases"><span class="emoji" aria-hidden="true">⭐</span><b>Mis frases</b><span>${lista('frases', []).length} guardadas</span></button>
       <button class="acceso camino" data-ir="examen"><span class="emoji" aria-hidden="true">🎓</span><b>Examen de nivel</b><span>¿Listo para subir?</span></button>
     </div>`, { menu: 'practicar' });
     en('[data-c]', b => irCamino(b.dataset.c));
+    en('[data-islas]', () => ir('islas'));
     en('[data-m]', b => ir('ejercicios', { modo: b.dataset.m, n: 12 }));
     en('[data-ir]', b => b.dataset.ir === 'examen' ? ir('prueba', { examen: true }) : ir(b.dataset.ir));
   };
@@ -591,7 +605,7 @@
   PANT.ejercicios = arg => {
     let lista;
     if (arg.modo === 'mixta') lista = sesionMixta(arg.n || 12, palabrasEnEstudio()).concat(ejerciciosGramatica(K.lecciones.filter(l => l.nivel === P.nivel && P.gram[l.id]), 2).slice(0, 2));
-    if (arg.modo === 'errores') { const ps = Object.entries(P.tarjetas).filter(([k, t]) => t.fallos && info(k)).sort((a, b) => b[1].fallos - a[1].fallos).slice(0, 10).map(x => info(x[0])); if (!ps.length) { aviso('Todavía no tienes errores para repasar.'); return atras(); } lista = sesionMixta(Math.min(12, ps.length * 2), ps); }
+    if (arg.modo === 'errores') { const claves = [...new Set([...(P.cuaderno || []).map(x => x.en).filter(Boolean), ...Object.entries(P.tarjetas).filter(([, t]) => t.fallos).sort((a, b) => b[1].fallos - a[1].fallos).map(x => x[0])])]; const ps = claves.filter(k => info(k)).slice(0, 10).map(info); if (!ps.length) { aviso('Todavía no tienes errores para repasar.'); return atras(); } lista = sesionMixta(Math.min(12, ps.length * 2), ps); }
     if (arg.modo === 'conjugar') lista = L.mezclar(K.irregulares).slice(0, 10).map(v => { const f = Math.random() < 0.5 ? 'pasado' : 'participio'; return { tipo: 'escribir', hab: 'gramatica', preg: `Escribe el <b>${f === 'pasado' ? 'pasado simple' : 'participio'}</b> de <b>${esc(v.base)}</b> (${esc(v.es)})`, modelo: v[f], exacto: true, voz: v.base }; });
     if (arg.modo === 'gram') { const l = K.lecciones.find(x => x.id === arg.id); lista = ejerciciosGramatica([l], 6); }
     if (arg.modo === 'reloj') return contraReloj();
@@ -615,12 +629,35 @@
     paso();
   };
 
+  // Cuaderno de errores: cada fallo queda con la pregunta, lo que respondió y la forma correcta (máx. 150; repetidos suben con contador)
+  function anotarError(e, correcta, tuya) {
+    if (e.tipo === 'emparejar') return; // su «correcta» es un conteo, no una respuesta
+    const div = document.createElement('div'); div.innerHTML = e.preg || ''; const p = div.textContent.trim(); if (!p) return;
+    const bien = String(correcta || e.modelo || e.correcta || '').slice(0, 200); // misma pregunta + misma respuesta = mismo error
+    const c = P.cuaderno = P.cuaderno || [], i = c.findIndex(x => x.p === p && x.c === bien), viejo = i >= 0 ? c.splice(i, 1)[0] : null;
+    c.unshift({ f: ahora(), p, t: tuya ? String(tuya).slice(0, 200) : '', c: bien, x: e.exp || '', en: e.en || '', n: viejo ? viejo.n + 1 : 1 });
+    c.length = Math.min(c.length, 150);
+    guardar(); // se guarda ya: si sale a mitad de la sesión no se pierde
+  }
+  PANT.cuaderno = () => {
+    const c = P.cuaderno || [];
+    vista('Cuaderno de errores', `<p class="suave">Aquí queda cada respuesta que fallaste. Léela, escúchala y márcala cuando ya la entiendas.</p>
+      ${c.length ? `<button class="boton primario" id="pr">Practicar mis errores</button>` : '<div class="centro"><img src="coti.svg" class="coti-mediano" alt=""><p>¡Tu cuaderno está vacío! Cuando falles algo, Cotí lo anota aquí.</p></div>'}
+      ${c.map((x, k) => `<div class="caja error-nota"><div class="fila" style="align-items:flex-start"><b style="flex:1">${esc(x.p)}</b>${x.n > 1 ? `<span class="etiqueta">${x.n} veces</span>` : ''}</div>
+        ${x.t ? `<p class="mal-texto">✗ ${esc(x.t)}</p>` : ''}${x.c ? `<p class="bien-texto">✓ ${esc(x.c)} ${botonVoz(x.c)}</p>` : ''}${x.x ? `<p class="suave chico">${esc(x.x)}</p>` : ''}
+        <button class="boton" data-ok="${k}" style="margin:6px 0 0">Ya lo entendí</button></div>`).join('')}`, { menu: 'practicar' });
+    enlazarVoz();
+    en('#pr', () => ir('ejercicios', { modo: 'errores', n: 12 }));
+    en('[data-ok]', b => { c.splice(+b.dataset.ok, 1); guardar(); Coti.sonar('toque'); pintar(); });
+  };
+
   function mostrarEjercicio(e, etiqueta, avance, listo, rapido) {
     const cab = `<div class="barra-prog"><div style="width:${avance * 100}%"></div></div><p class="suave chico">${etiqueta}</p>`;
     const vozBtn = e.voz ? `<div class="fila" style="justify-content:flex-start;gap:4px">${botonVoz(e.voz)}${e.tipo === 'escribir' && e.autoVoz ? '<button class="icono" id="lento" aria-label="Escuchar lento" style="font-size:1rem">🐢</button>' : ''}</div>` : '';
     const titulo = `<h2>${e.preg}</h2>${e.sub ? `<p class="suave">${esc(e.sub)}</p>` : ''}${vozBtn}`;
-    const responder = (ok, correcta) => {
+    const responder = (ok, correcta, tuya) => {
       registrar(e.hab, ok); Coti.sonar(ok ? 'bien' : 'mal');
+      if (!ok) anotarError(e, correcta, tuya);
       if (!ok && e.en && P.tarjetas[e.en]) { const t = P.tarjetas[e.en]; t.vence = Math.min(t.vence, ahora()); t.fallos = (t.fallos || 0) + 1; }
       if (rapido) { setTimeout(() => listo(ok), ok ? 250 : 900); return; }
       const r = $('#r');
@@ -630,7 +667,7 @@
     };
     if (e.tipo === 'opcion') {
       vista('Ejercicios', `${cab}${titulo}${e.op.map((o, k) => `<button class="opcion" data-k="${k}">${esc(o)}</button>`).join('')}<div id="r"></div>`, { menu: 'practicar' });
-      en('[data-k]', b => { const ok = +b.dataset.k === e.r; app.querySelectorAll('[data-k]').forEach(x => { x.disabled = true; if (+x.dataset.k === e.r) x.classList.add('bien'); }); if (!ok) b.classList.add('mal'); responder(ok, e.correcta); });
+      en('[data-k]', b => { const ok = +b.dataset.k === e.r; app.querySelectorAll('[data-k]').forEach(x => { x.disabled = true; if (+x.dataset.k === e.r) x.classList.add('bien'); }); if (!ok) b.classList.add('mal'); responder(ok, e.correcta, e.op[+b.dataset.k]); });
     } else if (e.tipo === 'ordenar') {
       const fichas = L.mezclar(e.modelo.split(/\s+/)), armado = [];
       vista('Ejercicios', `${cab}${titulo}<div class="armado ficha-palabra" id="arm"></div><div class="ficha-palabra" id="fi">${fichas.map((w, k) => `<button data-f="${k}">${esc(w)}</button>`).join('')}</div>
@@ -638,7 +675,7 @@
       const pintarArm = () => { $('#arm').innerHTML = armado.map(k => `<button data-a="${k}">${esc(fichas[k])}</button>`).join(''); $('#arm').querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { armado.splice(armado.indexOf(+b.dataset.a), 1); app.querySelector(`[data-f="${b.dataset.a}"]`).classList.remove('usada'); pintarArm(); })); };
       en('[data-f]', b => { if (b.classList.contains('usada')) return; armado.push(+b.dataset.f); b.classList.add('usada'); pintarArm(); });
       en('#borrar', () => { armado.length = 0; app.querySelectorAll('[data-f]').forEach(b => b.classList.remove('usada')); pintarArm(); });
-      en('#comp', b => { if (!armado.length) return; b.disabled = true; $('#borrar').disabled = true; responder(L.normalizar(armado.map(k => fichas[k]).join(' ')) === L.normalizar(e.modelo), e.modelo); if (e.voz !== false) voz(e.modelo); });
+      en('#comp', b => { if (!armado.length) return; b.disabled = true; $('#borrar').disabled = true; responder(L.normalizar(armado.map(k => fichas[k]).join(' ')) === L.normalizar(e.modelo), e.modelo, armado.map(k => fichas[k]).join(' ')); if (e.voz !== false) voz(e.modelo); });
     } else if (e.tipo === 'escribir') {
       vista('Ejercicios', `${cab}${titulo}<form id="f"><input id="resp" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Tu respuesta"><button class="boton primario">Comprobar</button></form><div id="r"></div>`, { menu: 'practicar' });
       $('#resp').focus();
@@ -647,7 +684,7 @@
         ev.preventDefault(); const v = $('#resp').value; if (!v.trim()) return;
         f.querySelector('button').disabled = true; $('#resp').disabled = true;
         const ok = e.exacto ? String(e.modelo).split('/').some(m => L.normalizar(m) === L.normalizar(v)) : L.parecido(e.modelo, v) >= e.minimo;
-        responder(ok, ok && L.normalizar(v) === L.normalizar(e.modelo) ? '' : e.modelo);
+        responder(ok, ok && L.normalizar(v) === L.normalizar(e.modelo) ? '' : e.modelo, v);
         if (ok && L.normalizar(v) !== L.normalizar(e.modelo)) $('#r .respuesta').insertAdjacentHTML('beforeend', `<p>Forma modelo: ${esc(e.modelo)}</p>`);
       }, 'submit');
     } else if (e.tipo === 'emparejar') {
@@ -804,6 +841,7 @@
   const ES = { acento: 'es-US', voz: 0 };
   const CAMINOS = [
     { id: 'llamadas', e: '📞', t: 'Llamadas', s: 'Conversa por teléfono' },
+    { id: 'charla', e: '🤖', t: 'Conversar con IA', s: 'Sin guion · gratis' },
     { id: 'series', e: '🎬', t: 'Series y videos', s: 'Subtítulos dobles' },
     { id: 'manos', e: '🎧', t: 'Manos libres', s: 'Escucha y responde' },
     { id: 'voces', e: '🎭', t: 'Historias con voces', s: 'Diálogos actuados' },
@@ -818,6 +856,7 @@
     const f = plan ? { plan } : {};
     if (id === 'series') return ir('series', f);
     if (id === 'manos') return ir('manos', f);
+    if (id === 'charla') return ir('charla');
     if (id === 'llamadas') return plan && ref ? ir('llamada', Object.assign({ id: ref }, f)) : ir('llamadas');
     if (id === 'voces') return plan && ref ? ir('leer', Object.assign({ id: ref }, f)) : ir('voces');
     if (id === 'corregir') return ir('corregir', f);
@@ -837,6 +876,8 @@
     return { id: 'camino', camino: c, t: { series: '🎬 10 minutos de tu serie', manos: '🎧 Audio manos libres (8 frases)', corregir: '🧩 Corrige 10 errores' }[c] };
   }
   const xp = () => P.hist.reduce((s, h) => s + (h.ok ? 10 : 3), 0);
+  const CHARLA = window.registrarCharla ? window.registrarCharla({ vista, en, $, esc, ir, atras, aviso, guardar, registrar, confirmar, fmt, Cripto, Nativo, perfil: () => P, pin: () => PIN, tope: () => pila[pila.length - 1], vivo: () => { ultimaAccion = ahora(); }, palabras: () => palabrasEnEstudio().slice(0, 6).map(p => p.en) }, PANT) : null;
+  const JUEGOS = window.registrarJuegos ? window.registrarJuegos({ vista, en, $, esc, voz, guardar, ir, atras, reemplazar, aviso, ilus, ILUS, VOCAB, L, registrar, hoy, Coti: window.Coti, perfil: () => P }, PANT) : null;
 
   // --- Series y videos: video propio + subtítulos .srt/.vtt (inglés y, si hay, español). Nada sale del equipo. ---
   let VIDEO = { id: null, url: null };
@@ -1159,16 +1200,19 @@
     const sel = (id, ops, v) => `<select id="${id}">${ops.map(([k, t]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
     vista('Ajustes', `<h3>Perfil</h3><label for="a-nom">Nombre</label><input id="a-nom" value="${esc(P.nombre)}" maxlength="30">
       <label>Avatar</label><div class="chips" id="a-av">${AVATARES.map(a => `<button class="chip ${a === P.avatar ? 'si' : ''}" data-a="${a}" style="font-size:1.3rem">${a}</button>`).join('')}</div>
+      <label for="a-modo">Tipo de perfil</label>${sel('a-modo', [['adulto', 'Joven o adulto (13+)'], ['nino', 'Niño o niña']], P.modo || 'adulto')}
       <label for="a-niv">Nivel</label>${sel('a-niv', L.NIVELES.map(n => [n, n]), P.nivel)}
       <label for="a-meta">Meta diaria</label>${sel('a-meta', [5, 10, 15, 20].map(m => [m, m + ' minutos']), P.meta)}
       <label>Intereses</label><div class="chips" id="a-in">${INTERESES.map(t => `<button class="chip ${P.intereses.includes(t) ? 'si' : ''}" data-i="${t}">${t}</button>`).join('')}</div>
       <button class="boton" id="a-pin">Cambiar PIN</button>
+      ${P.modo !== 'nino' ? '<h3>Inteligencia artificial</h3><button class="boton" id="a-ias">🤖 Mis IAs (conversar sin guion, gratis)</button>' : ''}
       <h3>Estudio</h3><label for="a-nue">Palabras nuevas por día</label><input id="a-nue" type="number" min="0" max="50" value="${P.nuevasDia}">
       <label for="a-rep">Repasos máximos por día</label><input id="a-rep" type="number" min="10" max="500" value="${P.repasosMax}">
       <label>Tipos de tarjeta</label><div class="chips" id="a-mod">${[['en-es', 'Inglés → español'], ['es-en', 'Español → inglés'], ['escuchar', 'Escuchar']].map(([k, t]) => `<button class="chip ${P.modos.includes(k) ? 'si' : ''}" data-m="${k}">${t}</button>`).join('')}</div>
       <label>Caminos en el plan diario <span class="suave chico">(uno distinto cada día, desde mañana)</span></label><div class="chips" id="a-cam">${CAMINOS.filter(c => CAMINOS_PLAN.includes(c.id)).map(c => `<button class="chip ${(P.caminos || CAMINOS_PLAN).includes(c.id) ? 'si' : ''}" data-c="${c.id}">${c.e} ${c.t}</button>`).join('')}</div>
       <h3>Voz</h3><label for="a-ac">Acento</label>${sel('a-ac', [['en-US', 'Estados Unidos'], ['en-GB', 'Reino Unido']], P.acento)}
       <label for="a-vel">Velocidad</label>${sel('a-vel', [[0.6, 'Lenta (0.6×)'], [0.8, 'Media (0.8×)'], [1, 'Normal (1×)']], P.vel)}
+      <button class="boton" id="a-voces">⬇️ Guardar las voces humanas para usar sin internet (${(self.VOCES || []).length} grabaciones, unos ${Math.round((self.VOCES || []).length * 15 / 1024)} MB)</button>
       <label><input type="checkbox" id="a-auto" style="width:auto" ${P.autoVoz ? 'checked' : ''}> Leer cada tarjeta en voz alta</label>
       <button class="boton" id="a-probar" style="margin-top:8px">🔊 Probar la voz</button>
       <h3>Pantalla</h3><label for="a-tema">Tema</label>${sel('a-tema', [['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']], P.tema)}
@@ -1186,9 +1230,23 @@
       <button class="boton peligro" id="a-borrar">Borrar este perfil</button>
       <p class="suave chico centro">Ciguapp v${APP_VERSION} · ${VOCAB.length} palabras · ${K.textos.length} textos · ${K.lecciones.length} reglas · sin internet</p>`, { menu: '', sinAjustes: true });
     const cambio = (id, fn, ev = 'change') => en('#' + id, el => { fn(el); guardar(); aplicarApariencia(); }, ev);
+    en('#a-ias', () => ir('misias'));
     cambio('a-son', el => { P.sonidos = el.checked; if (el.checked) Coti.sonar('bien'); });
+    en('#a-voces', async b => {
+      b.disabled = true; const ks = self.VOCES || [], c = await caches.open('mi-ingles-voces'); // la misma caché que usa sw.js
+      let n = 0;
+      for (let i = 0; i < ks.length; i += 8) { // de 8 en 8 para no saturar la conexión
+        await Promise.all(ks.slice(i, i + 8).map(async k => { const u = 'voz/' + k + '.mp3'; if (!(await c.match(u))) { try { const r = await fetch(u); if (r.ok) await c.put(u, r); } catch (e) { /* sin internet: se intenta otro día */ } } n++; }));
+        b.textContent = `Guardando voces… ${Math.round(n / ks.length * 100)} %`;
+      }
+      b.textContent = '✅ Voces guardadas en este equipo'; aviso('Listo: las voces funcionan sin internet');
+    });
     cambio('a-nom', el => { if (el.value.trim()) P.nombre = el.value.trim(); }, 'input');
     en('#a-av [data-a]', b => { P.avatar = b.dataset.a; app.querySelectorAll('#a-av .chip').forEach(c => c.classList.toggle('si', c === b)); guardar(); });
+    en('#a-modo', async el => { // pasar de niño a adulto pide el PIN
+      if (el.value === 'adulto' && P.modo === 'nino' && !(await verificarPin('Cambiar a perfil de adulto'))) { el.value = 'nino'; return; }
+      P.modo = el.value; guardar(); aplicarApariencia();
+    }, 'change');
     cambio('a-niv', el => { P.nivel = el.value; P.plan = null; });
     cambio('a-meta', el => { P.meta = +el.value; reprogramarAvisos(); });
     en('#a-in [data-i]', b => { b.classList.toggle('si'); P.intereses = [...app.querySelectorAll('#a-in .si')].map(c => c.dataset.i); guardar(); });
@@ -1210,6 +1268,7 @@
       if (r.id !== 'si') return;
       if (!(await Cripto.pinCorrecto(r.valores.a, P))) return aviso('El PIN actual no es correcto');
       if (!/^\d{4,6}$/.test(r.valores.b) || r.valores.b !== r.valores.c) return aviso('El PIN nuevo no es válido o no coincide');
+      if (CHARLA) await CHARLA.recifrar(r.valores.a, r.valores.b); // la clave de Mis IAs pasa al PIN nuevo
       Object.assign(P, await Cripto.hashPin(r.valores.b)); PIN = r.valores.b; await guardar(true); aviso('PIN cambiado');
     });
     en('#a-exp', () => exportar());

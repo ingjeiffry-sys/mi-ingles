@@ -52,6 +52,15 @@
     return datos;
   }
 
-  const C = { hashPin, pinCorrecto, armarRespaldo, leerCabecera, abrirRespaldo };
+  // Secreto corto (clave de API de «Mis IAs») cifrado con el PIN: {sal, iv, c}. Lanza Error si el PIN no corresponde.
+  async function cifrarTexto(pin, texto) {
+    const sal = globalThis.crypto.getRandomValues(new Uint8Array(16)), iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+    return { sal: hex(sal), iv: hex(iv), c: b64(await sub().encrypt({ name: 'AES-GCM', iv }, await derivar(pin, sal, 'encrypt'), enc.encode(texto))) };
+  }
+  async function descifrarTexto(pin, o) {
+    return dec.decode(await sub().decrypt({ name: 'AES-GCM', iv: deHex(o.iv) }, await derivar(pin, deHex(o.sal), 'decrypt'), deB64(o.c)));
+  }
+
+  const C = { hashPin, pinCorrecto, armarRespaldo, leerCabecera, abrirRespaldo, cifrarTexto, descifrarTexto };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else raiz.Cripto = C;
 })(this);

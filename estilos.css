@@ -201,3 +201,64 @@ label { font-weight: 700; font-size: .9rem; }
 .ilus { width: 160px; height: 160px; border-radius: 28px; object-fit: cover; box-shadow: var(--sombra); margin-bottom: 8px; background: var(--crema); }
 .ilus.centrada { display: block; margin: 0 auto 12px; }
 .ilus.chica { width: 96px; height: 96px; border-radius: 20px; display: block; margin-bottom: 8px; }
+.error-nota p { margin: 6px 0 0; }
+.mal-texto { color: var(--mal); font-weight: 600; }
+.bien-texto { color: var(--bien); font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* Modo niño: tarjetas crema, botones más grandes, Cotí saluda en el inicio */
+:root[data-modo="nino"] { --radio: 30px; }
+:root[data-modo="nino"] { font-size: calc(18.5px * var(--letra)); }
+:root[data-modo="nino"]:not([data-tema="oscuro"]) .caja { background: var(--crema); border: 3px solid #e9dcff; }
+@media (prefers-color-scheme: dark) { :root[data-modo="nino"]:not([data-tema="claro"]) .caja { background: var(--tarjeta); border: 3px solid #3a2f6e; } }
+:root[data-modo="nino"] .boton { min-height: 60px; border-radius: 24px; font-size: 1.05rem; }
+.saludo-coti { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
+.saludo-coti .coti-mediano { width: 84px; margin: 0; flex: none; }
+.globo-coti { position: relative; flex: 1; background: var(--tarjeta); color: var(--texto); border-radius: 20px; padding: 12px 14px; font-weight: 700; box-shadow: var(--sombra); }
+.globo-coti::before { content: ""; position: absolute; left: -8px; top: 50%; margin-top: -8px; border: 8px solid transparent; border-left: 0; border-right-color: var(--tarjeta); }
+
+/* Islas de juegos */
+.islas-boton { width: 100%; margin-bottom: 14px; background: linear-gradient(135deg, #2fbf5a, #8ef05a); color: var(--tinta); }
+.islas-boton span:not(.emoji) { color: var(--tinta); opacity: .85; }
+.islas-cabeza > div { text-align: center; }
+.diaria { border: 3px solid var(--oro); }
+.mapa { display: grid; gap: 14px; padding: 6px 0 20px; }
+.isla { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 18px; border: 0; border-radius: 32px; background: linear-gradient(160deg, #e3f6ff, #fff4c7); color: var(--tinta); box-shadow: var(--sombra); width: 78%; }
+.isla:nth-child(even) { justify-self: end; } .isla:nth-child(odd) { justify-self: start; }
+.isla .suave { color: #4a4566; }
+.isla-e { font-size: 2.8rem; animation: flotar 3s ease-in-out infinite; animation-delay: calc(var(--k) * -.6s); }
+.isla.cerrada { filter: grayscale(.9); opacity: .7; }
+@keyframes flotar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.mini-estrellas { color: #c98a00; font-size: 1rem; letter-spacing: 2px; }
+.estrellas { font-size: 3.2rem; color: #f5b800; letter-spacing: 6px; } .estrellas span { color: var(--borde); }
+.monedas-ganadas { font-weight: 800; font-size: 1.2rem; }
+.cofre { font-size: 6rem; background: none; border: 0; animation: latir 1.2s ease-in-out infinite; }
+.cofre.abierto { animation: none; transform: scale(1.2); }
+@keyframes latir { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.08) rotate(3deg); } }
+.juego-ilus { width: 150px; height: 150px; }
+.pista-es { font-size: 1.6rem; font-weight: 800; padding: 22px; background: var(--crema); color: var(--tinta); border-radius: 24px; display: inline-block; min-width: 150px; }
+.globos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.globo-j { min-height: 92px; border: 0; border-radius: 50% 50% 46% 46%; font-weight: 800; font-size: 1.05rem; color: var(--tinta); box-shadow: inset -8px -10px 0 rgba(0,0,0,.08), var(--sombra); animation: flotar 2.6s ease-in-out infinite; animation-delay: calc(var(--k) * -.5s); }
+.globo-j:nth-child(1) { background: #c9b8ff; } .globo-j:nth-child(2) { background: #a9f0b9; } .globo-j:nth-child(3) { background: #ffe58a; } .globo-j:nth-child(4) { background: #ffc49a; }
+.globo-j.reventado { animation: reventar .5s forwards; } .globo-j.mal { background: var(--mal-tenue); color: var(--mal); }
+@keyframes reventar { 50% { transform: scale(1.25); } 100% { transform: scale(0); opacity: 0; } }
+.memoria { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.carta { aspect-ratio: 1; border: 0; border-radius: 20px; background: linear-gradient(135deg, var(--prim-a), var(--prim-b)); color: #fff; padding: 4px; box-shadow: var(--sombra); }
+.carta .cara { display: none; }
+.carta.volteada { background: var(--tarjeta); color: var(--texto); } .carta.volteada .cara { display: grid; place-items: center; height: 100%; }
+.carta.lista { outline: 4px solid var(--coti); }
+.carta .ilus { width: 100%; height: auto; margin: 0; box-shadow: none; }
+.carta .pista-es { font-size: .95rem; padding: 8px; min-width: 0; }
+.grande-voz { font-size: 3rem; width: 100px; height: 100px; }
+.opciones-dibujo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.opciones-dibujo button { border: 3px solid transparent; border-radius: 24px; background: var(--tarjeta); padding: 8px; min-height: 120px; box-shadow: var(--sombra); color: var(--texto); }
+.opciones-dibujo button.bien { border-color: var(--coti); } .opciones-dibujo button.mal { border-color: var(--mal); }
+.op-ilus { width: 100%; height: auto; margin: 0; box-shadow: none; }
+.armado-letras { font-size: 2rem; font-weight: 800; letter-spacing: 6px; min-height: 52px; margin: 10px 0; }
+.armado-letras.bien { color: var(--bien); } .armado-letras.mal { color: var(--mal); }
+.letras { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
+.letras button { width: 52px; height: 52px; border: 0; border-radius: 16px; background: var(--oro); color: var(--tinta); font-size: 1.4rem; font-weight: 800; box-shadow: var(--sombra); }
+.letras button:disabled { opacity: .3; }
+.reloj-j { font-size: 2.4rem; font-weight: 800; text-align: center; color: var(--pico); }
+.palabra-rapida { font-size: 2rem; font-weight: 800; margin: 10px 0 16px; }
+.si-btn { background: var(--coti); color: var(--tinta); } .no-btn { background: var(--mal-tenue); color: var(--mal); }
+@media (prefers-reduced-motion: reduce) { .isla-e, .globo-j, .cofre { animation: none; } }

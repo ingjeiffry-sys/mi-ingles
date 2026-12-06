@@ -4,15 +4,36 @@
   const DIA = 864e5, MIN = 6e4;
   const NIVELES = ['A1', 'A2', 'B1', 'B2', 'C1'];
 
-  // ---- Repaso espaciado SM-2. q: 1 Otra vez, 3 Difícil, 4 Bien, 5 Fácil ----
+  // ---- Repaso espaciado FSRS-4.5 (pesos por defecto, retención objetivo 90 %). q: 1 Otra vez, 3 Difícil, 4 Bien, 5 Fácil ----
+  // Campos: s = estabilidad (días), d = dificultad (1-10), ult = último repaso. int/vence/reps/fallos/vistas se mantienen para la app.
+  // Tarjetas viejas de SM-2 (sin s) se convierten al primer repaso: s = intervalo que tenían, d según su factor ef.
+  const W = [0.4072, 1.1829, 3.1262, 15.4722, 7.2102, 0.5316, 1.0651, 0.0234, 1.616, 0.1544, 1.0824, 1.9813, 0.0953, 0.2975, 2.2042, 0.2407, 2.9466, 0.5034, 0.6567];
+  const DECAY = -0.5, FACTOR = 19 / 81;
+  const lim = (x, a, b) => Math.min(b, Math.max(a, x));
+  const recuerdo = (dias, s) => Math.pow(1 + FACTOR * dias / s, DECAY);
+  const d0 = g => lim(W[4] - Math.exp(W[5] * (g - 1)) + 1, 1, 10);
   function nuevaTarjeta(en, ahora) { return { en, ef: 2.5, reps: 0, int: 0, vence: ahora, fallos: 0, vistas: 0 }; }
-  function repasar(t, q, ahora) {
-    const c = Object.assign({}, t);
-    c.ef = Math.max(1.3, +(c.ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).toFixed(3));
+  function desdeSM2(t) {
+    if (t.s || !t.reps) return t;
+    const int = Math.max(t.int || 1, 1);
+    return Object.assign({}, t, { s: int, d: lim(10 - ((t.ef || 2.5) - 1.3) * (5 / 1.2), 1, 10), ult: (t.vence || 0) - int * DIA });
+  }
+  function repasar(t0, q, ahora) {
+    const t = desdeSM2(t0), c = Object.assign({}, t), g = q < 3 ? 1 : q === 3 ? 2 : q === 4 ? 3 : 4;
     c.vistas = (c.vistas || 0) + 1;
-    if (q < 3) { c.reps = 0; c.int = 0; c.fallos = (c.fallos || 0) + 1; c.vence = ahora + 10 * MIN; return c; }
-    c.reps += 1;
-    c.int = c.reps === 1 ? 1 : c.reps === 2 ? 6 : Math.round(c.int * c.ef);
+    if (!c.s) { c.s = W[g - 1]; c.d = d0(g); }
+    else {
+      const r = recuerdo(Math.max(0, (ahora - (c.ult || ahora)) / DIA), c.s);
+      const d = lim(W[7] * d0(4) + (1 - W[7]) * (c.d - W[6] * (g - 3)), 1, 10);
+      c.s = g === 1
+        ? Math.min(c.s, W[11] * Math.pow(c.d, -W[12]) * (Math.pow(c.s + 1, W[13]) - 1) * Math.exp(W[14] * (1 - r)))
+        : c.s * (1 + Math.exp(W[8]) * (11 - c.d) * Math.pow(c.s, -W[9]) * (Math.exp(W[10] * (1 - r)) - 1) * (g === 2 ? W[15] : 1) * (g === 4 ? W[16] : 1));
+      c.d = d;
+    }
+    c.s = +c.s.toFixed(4); c.d = +c.d.toFixed(4); c.ult = ahora;
+    if (g === 1) { c.reps = 0; c.int = 0; c.fallos = (c.fallos || 0) + 1; c.vence = ahora + 10 * MIN; return c; }
+    c.reps = (c.reps || 0) + 1;
+    c.int = lim(Math.round(c.s), 1, 36500); // con retención 0.9 el intervalo de FSRS-4.5 es igual a s
     c.vence = ahora + c.int * DIA;
     return c;
   }
