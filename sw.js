@@ -1,8 +1,8 @@
-// Sin internet: guarda toda la app en caché. tools/web.ps1 cambia v3.3.0-20261206082901 en cada versión publicada.
-const CACHE = 'mi-ingles-v3.3.0-20261206082901';
+// Sin internet: guarda toda la app en caché. tools/web.ps1 cambia v3.4.0-20261206084529 en cada versión publicada.
+const CACHE = 'mi-ingles-v3.4.0-20261206084529';
 const VOCES = 'mi-ingles-voces'; // aparte: no se borra al publicar una versión nueva
 importScripts('ilustraciones.js'); // self.ILUS: palabras con ilustración (se guardan para usar sin internet)
-const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'contenido.js', 'logica.js', 'cripto.js', 'db.js', 'nativo.js', 'coti.js', 'coti.svg', 'icon-180.png', 'ilustraciones.js', 'voces.js', 'juegos.js','charla.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'contenido.js', 'logica.js', 'cripto.js', 'db.js', 'nativo.js', 'coti.js', 'coti.svg', 'icon-180.png', 'ilustraciones.js', 'voces.js', 'juegos.js','charla.js','bienvenida.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 // cache: 'reload' = pedir al servidor, no a la caché HTTP (GitHub Pages la guarda 10 min)
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS.concat((self.ILUS || []).map(n => `img/v/${n}.webp`)).map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

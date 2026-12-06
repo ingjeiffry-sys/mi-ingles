@@ -1,7 +1,7 @@
 // Mi Inglés: pantallas y flujo. Todo local: el perfil vive en IndexedDB (db.js) y el contenido en contenido.js.
 (function () {
   'use strict';
-  const APP_VERSION = '3.3.0';
+  const APP_VERSION = '3.4.0';
   const L = window.Logica, K = window.CONTENIDO || { palabras: [], textos: [], lecciones: [], prueba: [], pares: [], irregulares: [] };
   const $ = s => document.querySelector(s);
   const app = $('#app');
@@ -103,17 +103,22 @@
   PANT.entrada = async () => {
     P = null; PIN = null; aplicarApariencia();
     const perfiles = await DB.listar();
+    const bor = BIENV ? BIENV.borrador() : null; // bienvenida a medias (cerró la app antes de crear la cuenta)
     if (!perfiles.length) {
-      vista('Ciguapp', `<div class="centro"><img src="coti.svg" class="coti-grande" alt="Cotí, la cotorra de Ciguapp"><h2>¡Hola! Soy Cotí</h2><p class="lema">Inglés que se juega, se canta y se habla</p>
-        <p class="suave">Practica inglés 10 a 20 minutos al día. Todo se queda en tu teléfono: no necesitas internet ni correo.</p></div>
-        <button class="boton primario" id="crear">Crear mi cuenta</button><button class="boton" id="restaurar">Restaurar un respaldo</button>`, { sinBarra: true });
+      vista('Ciguapp', `<div class="centro"><img src="coti.svg" class="coti-grande" alt="Cotí, la cotorra de Ciguapp"><h2>${bor && bor.nombre ? `¡Hola de nuevo, ${esc(bor.nombre)}!` : '¡Hola! Soy Cotí'}</h2><p class="lema">Inglés que se juega, se canta y se habla</p>
+        <p class="suave">${bor ? 'Seguimos donde quedamos.' : 'Practica inglés 10 a 20 minutos al día. Todo se queda en tu teléfono: no necesitas internet ni correo.'}</p></div>
+        ${bor ? '<button class="boton primario" id="seguir">Seguir</button><button class="boton" id="nuevo">Empezar de nuevo</button>' : '<button class="boton primario" id="empezar">¡Empezar!</button>'}
+        <button class="boton" id="restaurar">Restaurar un respaldo</button><button class="boton enlace" id="crear">Crear cuenta sin tutorial</button>`, { sinBarra: true });
     } else {
       vista('Ciguapp', `<div class="centro"><img src="coti.svg" class="coti-mediano" alt=""></div><h2>¿Quién va a practicar?</h2>${perfiles.map(p => `<button class="lista-item" data-id="${esc(p.id)}"><span style="font-size:1.6rem">${esc(p.avatar)}</span><b style="flex:1">${esc(p.nombre)}</b><span class="etiqueta">${esc(p.nivel)}</span></button>`).join('')}
-        <div style="height:16px"></div>${perfiles.length < 5 ? '<button class="boton" id="crear">Crear otro perfil</button>' : '<p class="suave chico">Ya tienes 5 perfiles, el máximo.</p>'}
+        <div style="height:16px"></div>${perfiles.length < 5 ? (bor && bor.nombre ? `<button class="boton primario" id="seguir">Seguir la bienvenida de ${esc(bor.nombre)}</button>` : '') + '<button class="boton" id="nuevo">Soy nuevo: crear otro perfil</button><button class="boton enlace" id="crear">Crear perfil sin tutorial</button>' : '<p class="suave chico">Ya tienes 5 perfiles, el máximo.</p>'}
         <button class="boton" id="restaurar">Restaurar un respaldo</button>`, { sinBarra: true });
       en('[data-id]', b => ir('pin', perfiles.find(p => p.id === b.dataset.id)));
     }
     en('#crear', () => ir('crear'));
+    en('#empezar', () => ir('bienvenida', { nuevo: true }));
+    en('#seguir', () => ir('bienvenida'));
+    en('#nuevo', () => ir('bienvenida', { nuevo: true }));
     en('#restaurar', () => importar());
   };
 
@@ -137,6 +142,14 @@
     }, 'submit');
     en('#olvido', () => dialogo('PIN olvidado', '<p>El PIN no se puede recuperar porque no hay servidor. Puedes restaurar un respaldo (con el PIN que tenía) o borrar este perfil desde la pantalla de inicio de sesión de otro perfil.</p>', [{ id: 'r', t: 'Restaurar respaldo', clase: 'primario' }, { id: 'c', t: 'Cerrar' }]).then(r => { if (r.id === 'r') importar(); }));
   };
+
+  // Crea el perfil desde la bienvenida (el nivel ya viene de la aventura). Devuelve false si no se pudo.
+  async function crearCuenta(d, pin) {
+    if ((await DB.listar()).length >= 5) { aviso('Ya hay 5 perfiles en este teléfono.'); return false; }
+    P = perfilNuevo(d.nombre, d.avatar, await Cripto.hashPin(pin), d.meta, []);
+    Object.assign(P, { modo: d.modo, nivel: d.nivel, monedas: d.monedas || 0 });
+    PIN = pin; await guardar(true); aviso(`¡Bienvenido, ${d.nombre}!`); abrirSesion(); return true;
+  }
 
   PANT.crear = () => {
     const sel = { avatar: AVATARES[0], meta: 10, intereses: [], modo: 'adulto' };
@@ -878,6 +891,7 @@
   const xp = () => P.hist.reduce((s, h) => s + (h.ok ? 10 : 3), 0);
   const CHARLA = window.registrarCharla ? window.registrarCharla({ vista, en, $, esc, ir, atras, aviso, guardar, registrar, confirmar, fmt, Cripto, Nativo, perfil: () => P, pin: () => PIN, tope: () => pila[pila.length - 1], vivo: () => { ultimaAccion = ahora(); }, palabras: () => palabrasEnEstudio().slice(0, 6).map(p => p.en) }, PANT) : null;
   const JUEGOS = window.registrarJuegos ? window.registrarJuegos({ vista, en, $, esc, voz, guardar, ir, atras, reemplazar, aviso, ilus, ILUS, VOCAB, L, registrar, hoy, Coti: window.Coti, perfil: () => P }, PANT) : null;
+  const BIENV = window.registrarBienvenida ? window.registrarBienvenida({ vista, en, $, esc, ir, aviso, voz, ilus, ILUS, VOCAB, L, K, Coti: window.Coti, AVATARES, crearCuenta, islas: () => (JUEGOS ? JUEGOS.ISLAS : []) }, PANT) : null;
 
   // --- Series y videos: video propio + subtítulos .srt/.vtt (inglés y, si hay, español). Nada sale del equipo. ---
   let VIDEO = { id: null, url: null };

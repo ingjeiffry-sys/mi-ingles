@@ -262,3 +262,12 @@ label { font-weight: 700; font-size: .9rem; }
 .palabra-rapida { font-size: 2rem; font-weight: 800; margin: 10px 0 16px; }
 .si-btn { background: var(--coti); color: var(--tinta); } .no-btn { background: var(--mal-tenue); color: var(--mal); }
 @media (prefers-reduced-motion: reduce) { .isla-e, .globo-j, .cofre { animation: none; } }
+
+/* Bienvenida jugando y aventura de nivel */
+.pasos-b { display: flex; gap: 6px; justify-content: center; margin: 4px 0 14px; }
+.pasos-b span { width: 28px; height: 6px; border-radius: 3px; background: var(--borde, #ddd); }
+.pasos-b .hecho { background: var(--coti); } .pasos-b .ahora { background: var(--oro); }
+.mapa-b { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 16px; padding: 10px 12px; border-radius: 24px; background: linear-gradient(90deg, #e3f6ff, #fff4c7); font-size: 1.6rem; }
+.mapa-b span { transition: transform .3s; } .mapa-b .ahora { transform: scale(1.35); } .mapa-b .hecho { opacity: .9; }
+.boton.enlace { background: none; box-shadow: none; border: 0; color: var(--prim-a); text-decoration: underline; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .mapa-b span { transition: none; } }

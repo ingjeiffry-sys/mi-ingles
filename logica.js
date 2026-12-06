@@ -91,6 +91,14 @@
   }
 
   // ---- Prueba de nivel: el más alto aprobado en orden (3 de 4 = 75 % ≥ 70 %) ----
+  // Prueba de aventura (adaptativa): acierto = sube un nivel, fallo = baja uno. resp = [{nivel, ok}] en orden.
+  // proximo = nivel de la siguiente pregunta; nivel = estimado (el de la última pregunta si acertó, uno menos si falló).
+  function escalera(resp, inicio = 1) {
+    let i = inicio;
+    for (const r of resp) i = Math.max(0, Math.min(NIVELES.length - 1, NIVELES.indexOf(r.nivel) + (r.ok ? 1 : -1)));
+    const u = resp[resp.length - 1];
+    return { proximo: NIVELES[i], nivel: u ? NIVELES[Math.max(0, NIVELES.indexOf(u.nivel) - (u.ok ? 0 : 1))] : NIVELES[inicio] };
+  }
   function nivelPrueba(respuestas) { // [{nivel, ok}]
     let nivel = 'A1';
     for (const n of NIVELES) {
@@ -159,6 +167,6 @@
     return { tokens, malos };
   }
 
-  const L = { DIA, MIN, NIVELES, nuevaTarjeta, repasar, dominada, dificil, fecha, menosDias, racha, candidatos, buscar, nivelPrueba, normalizar, compararPalabras, parecido, mezclar, palabrasPorMeta, leerSubtitulos, solapada, secuenciaRecuerdo, cumpleRespuesta, tokensError };
+  const L = { DIA, MIN, NIVELES, nuevaTarjeta, repasar, dominada, dificil, fecha, menosDias, racha, candidatos, buscar, nivelPrueba, escalera, normalizar, compararPalabras, parecido, mezclar, palabrasPorMeta, leerSubtitulos, solapada, secuenciaRecuerdo, cumpleRespuesta, tokensError };
   if (typeof module !== 'undefined' && module.exports) module.exports = L; else raiz.Logica = L;
 })(this);

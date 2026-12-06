@@ -26,6 +26,8 @@ window.Coti = (function () {
     logro: () => { [523, 659, 784, 1047].forEach((f, i) => nota(f, f * 1.01, i * 0.11, 0.22, 0.16, 'square')); nota(1600, 2600, 0.5, 0.18); }, // fanfarria + pío
     toque: () => { nota(1400, 1800, 0, 0.05, 0.08); }
   };
+  // Música que sube: una nota más aguda en cada reto de la aventura (n = 0, 1, 2…).
+  api.subida = n => { if (!api.activo) return; try { const f = 392 * Math.pow(2, n / 6); nota(f, f, 0, 0.16, 0.12, 'square'); nota(f * 1.5, f * 1.5, 0.12, 0.2, 0.1, 'square'); } catch (e) { /* sin audio */ } };
   api.sonar = nombre => { if (!api.activo || !SONIDOS[nombre]) return; try { SONIDOS[nombre](); } catch (e) { /* sin audio: no pasa nada */ } };
 
   // Confeti que cae por toda la pantalla con los colores de Cotí. Con «reducir movimiento» solo suena.
