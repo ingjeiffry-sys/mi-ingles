@@ -12,7 +12,7 @@ window.registrarBienvenida = function (api, PANT) {
   const guardarB = b => { b.f = Date.now(); try { localStorage.setItem(CLAVE, JSON.stringify(b)); } catch (e) { /* modo privado: sigue sin guardar */ } };
   const borrarB = () => localStorage.removeItem(CLAVE);
 
-  const coti = (texto, clase = 'coti-mediano') => `<div class="saludo-coti"><img src="coti.svg" class="${clase}" alt="Cotí"><div class="globo-coti">${texto}</div></div>`;
+  const coti = (texto, pose = 'saluda') => `<div class="saludo-coti"><img src="${Coti.pose(pose)}" class="coti-mediano" alt="Cotí"><div class="globo-coti">${texto}</div></div>`;
   const puntos = (i, n) => `<div class="pasos-b" aria-label="Paso ${i + 1} de ${n}">${Array.from({ length: n }, (_, k) => `<span class="${k < i ? 'hecho' : k === i ? 'ahora' : ''}"></span>`).join('')}</div>`;
   const islaDe = n => (api.islas().find(x => x.nivel === n) || { t: 'Isla Cotí', e: '🏝️' });
 
@@ -34,7 +34,7 @@ window.registrarBienvenida = function (api, PANT) {
       en('#f', (f, e) => { e.preventDefault(); const n = $('#b-nom').value.trim(); if (!n) { aviso('Escribe tu nombre'); return; } b.nombre = n; ir2('meta'); }, 'submit');
     }
     function meta() {
-      vista('Tu meta', `${puntos(1, 5)}${coti(`¡Mucho gusto, ${esc(b.nombre)}! ¿Cuánto tiempo practicamos cada día?`)}
+      vista('Tu meta', `${puntos(1, 5)}${coti(`¡Mucho gusto, ${esc(b.nombre)}! ¿Cuánto tiempo practicamos cada día?`, 'piensa')}
         ${[[5, '🌱', 'Suave'], [10, '🙂', 'Normal'], [15, '💪', 'En serio'], [20, '🔥', 'Intenso']].map(([m, e, t]) => `<button class="lista-item" data-m="${m}"><span style="font-size:1.6rem">${e}</span><b style="flex:1">${t}</b><span class="etiqueta">${m} min</span></button>`).join('')}`, { sinBarra: true });
       en('[data-m]', x => { b.meta = +x.dataset.m; Coti.sonar('paso'); ir2('juego'); });
     }
@@ -45,8 +45,8 @@ window.registrarBienvenida = function (api, PANT) {
       b.juego = b.juego || { r: 0, ok: 0, ws: L.mezclar(pool).slice(0, RONDAS).map(p => p.en) };
       const g = b.juego;
       if (g.r >= RONDAS) {
-        vista('¡Ganaste!', `${puntos(2, 5)}<div class="centro"><div class="grande">🏆</div><h2>¡Ganaste tu primer juego!</h2><p>${g.ok} de ${RONDAS} · <b>+${b.monedas} 🪙</b></p></div>
-          ${coti('¡Eres bueno en esto! Ahora vamos a una aventura para saber en qué isla empiezas.')}<button class="boton primario" id="sig">¡Vamos!</button>`, { sinBarra: true });
+        vista('¡Ganaste!', `${puntos(2, 5)}<div class="centro"><img src="${Coti.pose('celebra')}" class="coti-grande" alt="Cotí celebra"><h2>¡Ganaste tu primer juego!</h2><p>${g.ok} de ${RONDAS} · <b>+${b.monedas} 🪙</b></p></div>
+          ${coti('¡Eres bueno en esto! Ahora vamos a una aventura para saber en qué isla empiezas.', 'celebra')}<button class="boton primario" id="sig">¡Vamos!</button>`, { sinBarra: true });
         Coti.celebrar(); en('#sig', () => ir2('aventura')); return;
       }
       const w = g.ws[g.r], ops = L.mezclar([w, ...L.mezclar(pool.filter(p => p.en !== w)).slice(0, 3).map(p => p.en)]);
@@ -62,12 +62,12 @@ window.registrarBienvenida = function (api, PANT) {
       });
     }
     function aventura() {
-      vista('La aventura', `${puntos(3, 5)}${coti('Son 6 retos. Si aciertas, el siguiente es más difícil; si no, más fácil. Si no sabes, toca «No lo sé»: ¡no pasa nada!')}
+      vista('La aventura', `${puntos(3, 5)}${coti('Son 6 retos. Si aciertas, el siguiente es más difícil; si no, más fácil. Si no sabes, toca «No lo sé»: ¡no pasa nada!', 'vuela')}
         <div class="mapa-b">${Array.from({ length: RETOS }, (_, k) => `<span>${k === RETOS - 1 ? '🏁' : '🏝️'}</span>`).join('')}</div>
         <button class="boton primario" id="ya">¡Empezar la aventura!</button><button class="boton" id="se">Ya sé mi nivel</button>`, { sinBarra: true });
       en('#ya', () => { b.retos = b.retos || []; ir2('reto'); });
       en('#se', () => {
-        vista('Tu nivel', `${puntos(3, 5)}${coti('¡Perfecto! ¿Cuál es tu nivel?')}${[['A1', 'Casi no sé inglés'], ['A2', 'Frases sencillas'], ['B1', 'Me defiendo en temas conocidos'], ['B2', 'Leo noticias y artículos'], ['C1', 'Casi todo, con matices']].map(([n, t]) => `<button class="lista-item" data-n="${n}"><b>${n}</b><span class="suave" style="flex:1;padding-left:10px">${t}</span></button>`).join('')}`, { sinBarra: true });
+        vista('Tu nivel', `${puntos(3, 5)}${coti('¡Perfecto! ¿Cuál es tu nivel?', 'piensa')}${[['A1', 'Casi no sé inglés'], ['A2', 'Frases sencillas'], ['B1', 'Me defiendo en temas conocidos'], ['B2', 'Leo noticias y artículos'], ['C1', 'Casi todo, con matices']].map(([n, t]) => `<button class="lista-item" data-n="${n}"><b>${n}</b><span class="suave" style="flex:1;padding-left:10px">${t}</span></button>`).join('')}`, { sinBarra: true });
         en('[data-n]', x => { b.nivel = x.dataset.n; ir2('resultado'); });
       });
     }
@@ -89,8 +89,8 @@ window.registrarBienvenida = function (api, PANT) {
     }
     function resultado() {
       const is = islaDe(b.nivel);
-      vista('¡Lo lograste!', `${puntos(4, 5)}<div class="centro"><div class="grande">${is.e}</div><h2>¡Empiezas en ${esc(is.t)}!</h2><p>Nivel <b>${esc(b.nivel)}</b>${b.retos && b.retos.length ? ` · ${b.retos.filter(r => r.ok).length} de ${b.retos.length} retos` : ''} · ${b.monedas} 🪙</p></div>
-        ${coti('Último paso: guarda tu progreso con un PIN secreto para que nadie más lo use.')}<button class="boton primario" id="sig">Guardar mi progreso</button>`, { sinBarra: true });
+      vista('¡Lo lograste!', `${puntos(4, 5)}<div class="centro">${is.id ? `<img src="img/islas/${is.id}.webp" class="isla-img" alt="">` : `<div class="grande">${is.e}</div>`}<h2>¡Empiezas en ${esc(is.t)}!</h2><p>Nivel <b>${esc(b.nivel)}</b>${b.retos && b.retos.length ? ` · ${b.retos.filter(r => r.ok).length} de ${b.retos.length} retos` : ''} · ${b.monedas} 🪙</p></div>
+        ${coti('Último paso: guarda tu progreso con un PIN secreto para que nadie más lo use.', 'celebra')}<button class="boton primario" id="sig">Guardar mi progreso</button>`, { sinBarra: true });
       Coti.celebrar(); en('#sig', () => ir2('pin'));
     }
     function pin() {

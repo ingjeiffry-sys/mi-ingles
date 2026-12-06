@@ -56,7 +56,7 @@ window.registrarJuegos = function (api, PANT) {
     const cofreListo = d.hechos.length >= 3 && !d.cofre;
     guardar();
     if (est >= 2) api.Coti.celebrar(); else api.Coti.sonar('paso');
-    vista(juego.t, `<div class="centro"><div class="estrellas" aria-label="${est} de 3 estrellas">${'★'.repeat(est)}<span>${'★'.repeat(3 - est)}</span></div>
+    vista(juego.t, `<div class="centro"><img src="${api.Coti.pose(est >= 2 ? 'celebra' : est ? 'saluda' : 'animo')}" class="coti-mediano" alt=""><div class="estrellas" aria-label="${est} de 3 estrellas">${'★'.repeat(est)}<span>${'★'.repeat(3 - est)}</span></div>
       <h2>${aciertos} de ${total}</h2><p>${est === 3 ? '¡Perfecto! Cotí está orgulloso.' : est ? '¡Bien hecho! Juega otra vez para más estrellas.' : 'Casi. ¡Inténtalo de nuevo!'}</p>
       <p class="monedas-ganadas">+${monedas} 🪙${nuevas ? ` · +${nuevas} ★ nuevas` : ''}</p></div>
       ${cofreListo ? '<button class="boton primario" id="cofre">🎁 ¡Abrir el cofre del día!</button>' : ''}
@@ -74,7 +74,7 @@ window.registrarJuegos = function (api, PANT) {
         <div class="chips">${d.juegos.map(id => { const j = JUEGOS.find(x => x.id === id); return `<button class="chip ${d.hechos.includes(id) ? 'si' : ''}" data-d="${id}">${d.hechos.includes(id) ? '✓' : j.e} ${j.t}</button>`; }).join('')}</div>
         ${d.cofre ? '<p class="chico">🎁 Cofre de hoy abierto. ¡Vuelve mañana!</p>' : d.hechos.length >= 3 ? '<button class="boton primario" id="cofre" style="margin-top:10px">🎁 Abrir el cofre</button>' : ''}</div>
       <div class="mapa">${ISLAS.map((is, k) => { const ok = abierta(is); return `<button class="isla ${ok ? '' : 'cerrada'}" data-isla="${is.id}" ${ok ? '' : 'aria-disabled="true"'} style="--k:${k}">
-        <span class="isla-e" aria-hidden="true">${ok ? is.e : '🔒'}</span><b>${esc(is.t)}</b><span class="suave chico">${is.nivel}${ok ? ` · ${JUEGOS.reduce((s, j) => s + estrellasDe(is.id, j.id), 0)}/${JUEGOS.length * 3} ★` : ` · necesitas ${is.pide} ★`}</span></button>`; }).join('')}</div>`, { menu: 'practicar' });
+        <span class="isla-e" aria-hidden="true"><img src="img/islas/${is.id}.webp" class="isla-img" alt="">${ok ? '' : '<span class="candado">🔒</span>'}</span><b>${esc(is.t)}</b><span class="suave chico">${is.nivel}${ok ? ` · ${JUEGOS.reduce((s, j) => s + estrellasDe(is.id, j.id), 0)}/${JUEGOS.length * 3} ★` : ` · necesitas ${is.pide} ★`}</span></button>`; }).join('')}</div>`, { menu: 'practicar' });
     en('[data-isla]', b => { const is = ISLAS.find(x => x.id === b.dataset.isla); abierta(is) ? ir('isla', is.id) : aviso(`Junta ${is.pide - tot} estrellas más para abrir ${is.t}.`); });
     en('[data-d]', b => ir('juego', { isla: islaDelNivel().id, juego: b.dataset.d }));
     en('#cofre', () => ir('cofre'));

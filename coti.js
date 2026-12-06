@@ -57,6 +57,8 @@ window.Coti = (function () {
       if (vivos) requestAnimationFrame(cuadro); else { removeEventListener('resize', medir); c.remove(); }
     })(performance.now());
   };
+  // Cotí en poses (arte de Canva, src/img/coti): celebra, piensa, animo, vuela, duerme, saluda.
+  api.pose = n => 'img/coti/' + n + '.webp';
   api.celebrar = () => { api.sonar('logro'); api.confeti(); };
   return api;
 })();

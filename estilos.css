@@ -271,3 +271,8 @@ label { font-weight: 700; font-size: .9rem; }
 .mapa-b span { transition: transform .3s; } .mapa-b .ahora { transform: scale(1.35); } .mapa-b .hecho { opacity: .9; }
 .boton.enlace { background: none; box-shadow: none; border: 0; color: var(--prim-a); text-decoration: underline; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .mapa-b span { transition: none; } }
+
+/* Arte de Canva: islas */
+.isla-e { position: relative; display: block; line-height: 0; }
+.isla-img { width: 128px; height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 8px 12px rgba(42, 15, 107, .18)); }
+.isla-e .candado { position: absolute; right: -6px; bottom: 4px; font-size: 1.6rem; line-height: 1; }

@@ -108,7 +108,7 @@ ${trans}`;
   }
 
   const soloAdultos = titulo => {
-    vista(titulo, `<div class="centro"><img src="coti.svg" class="coti-mediano" alt=""><p>Las conversaciones con IA son para perfiles de jóvenes y adultos.</p><p class="suave">Cotí te espera en las Llamadas con guion: son seguras y funcionan sin internet.</p></div><button class="boton primario" id="ll">📞 Ir a Llamadas</button>`, { menu: 'practicar' });
+    vista(titulo, `<div class="centro"><img src="img/coti/saluda.webp" class="coti-mediano" alt=""><p>Las conversaciones con IA son para perfiles de jóvenes y adultos.</p><p class="suave">Cotí te espera en las Llamadas con guion: son seguras y funcionan sin internet.</p></div><button class="boton primario" id="ll">📞 Ir a Llamadas</button>`, { menu: 'practicar' });
     en('#ll', () => ir('llamadas'));
   };
 
@@ -154,7 +154,7 @@ ${trans}`;
     if (esNino()) return soloAdultos('Conversar con IA');
     const tiene = !!(P().ias && P().ias.gemini), nano = await nanoDisponible();
     if (!tiene && nano !== 'available') {
-      vista('Conversar con IA', `<div class="centro"><img src="coti.svg" class="coti-mediano" alt=""><p>Para conversar sin guion necesitas conectar una IA gratis.</p></div>
+      vista('Conversar con IA', `<div class="centro"><img src="img/coti/piensa.webp" class="coti-mediano" alt=""><p>Para conversar sin guion necesitas conectar una IA gratis.</p></div>
         <button class="boton primario" id="m">🤖 Conectar en Mis IAs</button><button class="boton" id="ll">📞 Mientras tanto: Llamadas con guion</button>`, { menu: 'practicar' });
       en('#m', () => ir('misias')); en('#ll', () => ir('llamadas')); return;
     }
@@ -222,7 +222,7 @@ ${trans}`;
       const seg = (Date.now() - t0) / 1000, mios = trans.filter(x => x.q === 'yo'), nPal = mios.reduce((s, x) => s + x.t.split(/\s+/).filter(Boolean).length, 0);
       P().charlas = (P().charlas || []).concat({ f: Date.now(), id: c.id, seg: Math.round(seg), turnos: mios.length, palabras: nPal }).slice(-30); guardar();
       if (!mios.length) return atras();
-      vista('Tu informe', '<div class="centro"><img src="coti.svg" class="coti-mediano" alt=""><p>Cotí está revisando tu conversación…</p></div>', { menu: 'practicar' });
+      vista('Tu informe', '<div class="centro"><img src="img/coti/piensa.webp" class="coti-mediano" alt=""><p>Cotí está revisando tu conversación…</p></div>', { menu: 'practicar' });
       let inf = null;
       try { const t = await motor.informe(PIDE_INFORME(c, trans.map((x, i) => `${i} ${x.q === 'yo' ? 'LEARNER' : 'AI'}: ${x.t}`).join('\n'), seg, nPal)); inf = JSON.parse(t.replace(/^```(json)?|```$/g, '').trim()); }
       catch (e) { console.warn('informe', e); }

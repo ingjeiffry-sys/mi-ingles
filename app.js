@@ -1,7 +1,7 @@
 // Mi Inglés: pantallas y flujo. Todo local: el perfil vive en IndexedDB (db.js) y el contenido en contenido.js.
 (function () {
   'use strict';
-  const APP_VERSION = '3.4.0';
+  const APP_VERSION = '3.5.0';
   const L = window.Logica, K = window.CONTENIDO || { palabras: [], textos: [], lecciones: [], prueba: [], pares: [], irregulares: [] };
   const $ = s => document.querySelector(s);
   const app = $('#app');
@@ -105,12 +105,12 @@
     const perfiles = await DB.listar();
     const bor = BIENV ? BIENV.borrador() : null; // bienvenida a medias (cerró la app antes de crear la cuenta)
     if (!perfiles.length) {
-      vista('Ciguapp', `<div class="centro"><img src="coti.svg" class="coti-grande" alt="Cotí, la cotorra de Ciguapp"><h2>${bor && bor.nombre ? `¡Hola de nuevo, ${esc(bor.nombre)}!` : '¡Hola! Soy Cotí'}</h2><p class="lema">Inglés que se juega, se canta y se habla</p>
+      vista('Ciguapp', `<div class="centro"><img src="${Coti.pose('saluda')}" class="coti-grande" alt="Cotí, la cotorra de Ciguapp"><h2>${bor && bor.nombre ? `¡Hola de nuevo, ${esc(bor.nombre)}!` : '¡Hola! Soy Cotí'}</h2><p class="lema">Inglés que se juega, se canta y se habla</p>
         <p class="suave">${bor ? 'Seguimos donde quedamos.' : 'Practica inglés 10 a 20 minutos al día. Todo se queda en tu teléfono: no necesitas internet ni correo.'}</p></div>
         ${bor ? '<button class="boton primario" id="seguir">Seguir</button><button class="boton" id="nuevo">Empezar de nuevo</button>' : '<button class="boton primario" id="empezar">¡Empezar!</button>'}
         <button class="boton" id="restaurar">Restaurar un respaldo</button><button class="boton enlace" id="crear">Crear cuenta sin tutorial</button>`, { sinBarra: true });
     } else {
-      vista('Ciguapp', `<div class="centro"><img src="coti.svg" class="coti-mediano" alt=""></div><h2>¿Quién va a practicar?</h2>${perfiles.map(p => `<button class="lista-item" data-id="${esc(p.id)}"><span style="font-size:1.6rem">${esc(p.avatar)}</span><b style="flex:1">${esc(p.nombre)}</b><span class="etiqueta">${esc(p.nivel)}</span></button>`).join('')}
+      vista('Ciguapp', `<div class="centro"><img src="${Coti.pose('saluda')}" class="coti-mediano" alt=""></div><h2>¿Quién va a practicar?</h2>${perfiles.map(p => `<button class="lista-item" data-id="${esc(p.id)}"><span style="font-size:1.6rem">${esc(p.avatar)}</span><b style="flex:1">${esc(p.nombre)}</b><span class="etiqueta">${esc(p.nivel)}</span></button>`).join('')}
         <div style="height:16px"></div>${perfiles.length < 5 ? (bor && bor.nombre ? `<button class="boton primario" id="seguir">Seguir la bienvenida de ${esc(bor.nombre)}</button>` : '') + '<button class="boton" id="nuevo">Soy nuevo: crear otro perfil</button><button class="boton enlace" id="crear">Crear perfil sin tutorial</button>' : '<p class="suave chico">Ya tienes 5 perfiles, el máximo.</p>'}
         <button class="boton" id="restaurar">Restaurar un respaldo</button>`, { sinBarra: true });
       en('[data-id]', b => ir('pin', perfiles.find(p => p.id === b.dataset.id)));
@@ -278,7 +278,7 @@
     const pideRespaldo = !Nativo.esApk() && ahora() - (P.ultimaCopia || P.creado) > 7 * L.DIA; // en la web no hay copia automática: se recuerda
     vista('Ciguapp', `${pideRespaldo ? '<div class="caja fila" style="border-color:var(--acento)"><span class="chico">💾 Haz tu respaldo semanal para no perder tu progreso.</span><button class="boton primario" id="resp" style="margin:0;flex:0 0 110px">Respaldar</button></div>' : ''}
       ${instalable() ? '<button class="boton" id="instalar">📲 Instalar Ciguapp en este equipo</button>' : ''}
-      ${P.modo === 'nino' ? `<div class="saludo-coti"><img src="coti.svg" class="coti-mediano" alt="Cotí"><div class="globo-coti">${sig ? `¡Vamos, ${esc(P.nombre)}! Hoy toca: ${esc(sig.t)}` : `¡Lo lograste, ${esc(P.nombre)}! 🎉`}</div></div>` : ''}
+      ${P.modo === 'nino' ? `<div class="saludo-coti"><img src="${Coti.pose(sig ? 'saluda' : 'celebra')}" class="coti-mediano" alt="Cotí"><div class="globo-coti">${sig ? `¡Vamos, ${esc(P.nombre)}! Hoy toca: ${esc(sig.t)}` : `¡Lo lograste, ${esc(P.nombre)}! 🎉`}</div></div>` : ''}
       <div class="caja fila"><div class="anillo" style="--p:${pct}" aria-label="${pct} por ciento de la meta de hoy"><div>${pct}%</div></div>
       <div><p style="margin:0" class="suave chico">Hola, ${esc(P.nombre)} ${esc(P.avatar)}</p><div class="dato">🔥 ${r} ${r === 1 ? 'día' : 'días'}</div>
       <p class="suave chico" style="margin:0">${Math.floor(segHoy() / 60)} de ${P.meta} min hoy · Nivel ${esc(P.nivel)} · ⭐ ${xp()} XP · 🪙 ${P.monedas || 0}</p></div></div>
@@ -655,7 +655,7 @@
   PANT.cuaderno = () => {
     const c = P.cuaderno || [];
     vista('Cuaderno de errores', `<p class="suave">Aquí queda cada respuesta que fallaste. Léela, escúchala y márcala cuando ya la entiendas.</p>
-      ${c.length ? `<button class="boton primario" id="pr">Practicar mis errores</button>` : '<div class="centro"><img src="coti.svg" class="coti-mediano" alt=""><p>¡Tu cuaderno está vacío! Cuando falles algo, Cotí lo anota aquí.</p></div>'}
+      ${c.length ? `<button class="boton primario" id="pr">Practicar mis errores</button>` : '<div class="centro"><img src="' + Coti.pose('celebra') + '" class="coti-mediano" alt=""><p>¡Tu cuaderno está vacío! Cuando falles algo, Cotí lo anota aquí.</p></div>'}
       ${c.map((x, k) => `<div class="caja error-nota"><div class="fila" style="align-items:flex-start"><b style="flex:1">${esc(x.p)}</b>${x.n > 1 ? `<span class="etiqueta">${x.n} veces</span>` : ''}</div>
         ${x.t ? `<p class="mal-texto">✗ ${esc(x.t)}</p>` : ''}${x.c ? `<p class="bien-texto">✓ ${esc(x.c)} ${botonVoz(x.c)}</p>` : ''}${x.x ? `<p class="suave chico">${esc(x.x)}</p>` : ''}
         <button class="boton" data-ok="${k}" style="margin:6px 0 0">Ya lo entendí</button></div>`).join('')}`, { menu: 'practicar' });
