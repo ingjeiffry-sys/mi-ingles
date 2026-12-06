@@ -34,7 +34,7 @@
   // Lee y valida sin tocar nada. Lanza Error con un mensaje para el usuario si el archivo no sirve.
   function leerCabecera(texto) {
     let r; try { r = JSON.parse(texto); } catch { throw new Error('El archivo no es un respaldo válido.'); }
-    if (!r || r.app !== 'mi-ingles' || typeof r.datos !== 'string') throw new Error('Este archivo no es un respaldo de Mi Inglés.');
+    if (!r || r.app !== 'mi-ingles' || typeof r.datos !== 'string') throw new Error('Este archivo no es un respaldo de Ciguapp (Mi Inglés).');
     if (r.version > 1) throw new Error('El respaldo es de una versión más nueva de la app. Actualiza la app.');
     return r;
   }

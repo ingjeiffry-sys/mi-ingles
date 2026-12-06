@@ -1,7 +1,7 @@
 // Mi Inglés: pantallas y flujo. Todo local: el perfil vive en IndexedDB (db.js) y el contenido en contenido.js.
 (function () {
   'use strict';
-  const APP_VERSION = '2';
+  const APP_VERSION = '3.0.0';
   const L = window.Logica, K = window.CONTENIDO || { palabras: [], textos: [], lecciones: [], prueba: [], pares: [], irregulares: [] };
   const $ = s => document.querySelector(s);
   const app = $('#app');
@@ -52,6 +52,8 @@
   const en = (sel, fn, ev = 'click') => app.querySelectorAll(sel).forEach(el => el.addEventListener(ev, e => fn(el, e)));
   const voz = t => Nativo.hablar(t, { acento: P ? P.acento : 'en-US', vel: P ? P.vel : 1 });
   const botonVoz = (t, etq = 'Escuchar') => `<button class="icono" data-voz="${esc(t)}" aria-label="${esc(etq)}">🔊</button>`;
+  const ILUS = new Set(window.ILUS || []); // ilustraciones de vocabulario (img/v/<palabra>.webp)
+  const ilus = (en, clase = 'ilus') => ILUS.has(String(en).toLowerCase()) ? `<img class="${clase}" src="img/v/${encodeURIComponent(String(en).toLowerCase())}.webp" alt="" width="160" height="160">` : '';
   function enlazarVoz(raiz = app) { raiz.querySelectorAll('[data-voz]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); voz(b.dataset.voz); })); }
 
   function dialogo(titulo, html, botones) { // botones: [{id, t, clase}] -> {id, valores}
@@ -93,6 +95,7 @@
     const r = document.documentElement;
     if (P && P.tema !== 'auto') r.dataset.tema = P.tema; else delete r.dataset.tema;
     r.style.setProperty('--letra', P ? P.letra : 1);
+    Coti.activo = !P || P.sonidos !== false;
   }
 
   // ---------- Entrada, PIN y creación ----------
@@ -100,11 +103,11 @@
     P = null; PIN = null; aplicarApariencia();
     const perfiles = await DB.listar();
     if (!perfiles.length) {
-      vista('Mi Inglés', `<div class="centro"><div class="grande">🗽</div><h2>Bienvenido a Mi Inglés</h2>
+      vista('Ciguapp', `<div class="centro"><img src="coti.svg" class="coti-grande" alt="Cotí, la cotorra de Ciguapp"><h2>¡Hola! Soy Cotí</h2><p class="lema">Inglés que se juega, se canta y se habla</p>
         <p class="suave">Practica inglés 10 a 20 minutos al día. Todo se queda en tu teléfono: no necesitas internet ni correo.</p></div>
         <button class="boton primario" id="crear">Crear mi cuenta</button><button class="boton" id="restaurar">Restaurar un respaldo</button>`, { sinBarra: true });
     } else {
-      vista('Mi Inglés', `<h2>¿Quién va a practicar?</h2>${perfiles.map(p => `<button class="lista-item" data-id="${esc(p.id)}"><span style="font-size:1.6rem">${esc(p.avatar)}</span><b style="flex:1">${esc(p.nombre)}</b><span class="etiqueta">${esc(p.nivel)}</span></button>`).join('')}
+      vista('Ciguapp', `<div class="centro"><img src="coti.svg" class="coti-mediano" alt=""></div><h2>¿Quién va a practicar?</h2>${perfiles.map(p => `<button class="lista-item" data-id="${esc(p.id)}"><span style="font-size:1.6rem">${esc(p.avatar)}</span><b style="flex:1">${esc(p.nombre)}</b><span class="etiqueta">${esc(p.nivel)}</span></button>`).join('')}
         <div style="height:16px"></div>${perfiles.length < 5 ? '<button class="boton" id="crear">Crear otro perfil</button>' : '<p class="suave chico">Ya tienes 5 perfiles, el máximo.</p>'}
         <button class="boton" id="restaurar">Restaurar un respaldo</button>`, { sinBarra: true });
       en('[data-id]', b => ir('pin', perfiles.find(p => p.id === b.dataset.id)));
@@ -242,8 +245,8 @@
     if (!id) return false;
     const plan = planHoy(); plan.hechos[id] = true; guardar();
     const sig = plan.pasos.find(s => !plan.hechos[s.id]);
-    if (sig) { aviso('¡Paso completado!'); correrPaso(sig.id); }
-    else { aviso('¡Terminaste el plan de hoy!'); ir('inicio', null, true); }
+    if (sig) { Coti.sonar('paso'); aviso('¡Paso completado!'); correrPaso(sig.id); }
+    else { aviso('¡Terminaste el plan de hoy!'); ir('inicio', null, true); Coti.celebrar(); }
     return true;
   }
 
@@ -251,8 +254,8 @@
     const plan = planHoy(), r = L.racha(P.dias, P.meta, hoy()), pct = Math.min(100, Math.round(segHoy() / (P.meta * 60) * 100));
     const sig = plan.pasos.find(s => !plan.hechos[s.id]), venc = vencidas().length;
     const pideRespaldo = !Nativo.esApk() && ahora() - (P.ultimaCopia || P.creado) > 7 * L.DIA; // en la web no hay copia automática: se recuerda
-    vista('Mi Inglés', `${pideRespaldo ? '<div class="caja fila" style="border-color:var(--acento)"><span class="chico">💾 Haz tu respaldo semanal para no perder tu progreso.</span><button class="boton primario" id="resp" style="margin:0;flex:0 0 110px">Respaldar</button></div>' : ''}
-      ${instalable() ? '<button class="boton" id="instalar">📲 Instalar Mi Inglés en este equipo</button>' : ''}
+    vista('Ciguapp', `${pideRespaldo ? '<div class="caja fila" style="border-color:var(--acento)"><span class="chico">💾 Haz tu respaldo semanal para no perder tu progreso.</span><button class="boton primario" id="resp" style="margin:0;flex:0 0 110px">Respaldar</button></div>' : ''}
+      ${instalable() ? '<button class="boton" id="instalar">📲 Instalar Ciguapp en este equipo</button>' : ''}
       <div class="caja fila"><div class="anillo" style="--p:${pct}" aria-label="${pct} por ciento de la meta de hoy"><div>${pct}%</div></div>
       <div><p style="margin:0" class="suave chico">Hola, ${esc(P.nombre)} ${esc(P.avatar)}</p><div class="dato">🔥 ${r} ${r === 1 ? 'día' : 'días'}</div>
       <p class="suave chico" style="margin:0">${Math.floor(segHoy() / 60)} de ${P.meta} min hoy · Nivel ${esc(P.nivel)} · ⭐ ${xp()} XP</p></div></div>
@@ -291,7 +294,7 @@
       const t = P.tarjetas[clave] || L.nuevaTarjeta(clave, ahora());
       const modos = (P.modos && P.modos.length ? P.modos : ['en-es']).filter(m => m !== 'escuchar' || Nativo.hayVoz());
       const modo = arg.nuevas && !P.tarjetas[clave] ? 'en-es' : modos[Math.floor(Math.random() * modos.length)];
-      const frente = modo === 'es-en' ? `<p class="suave chico">¿Cómo se dice en inglés?</p><div class="palabra">${esc(d.es)}</div>`
+      const frente = modo === 'es-en' ? `${ilus(d.en)}<p class="suave chico">¿Cómo se dice en inglés?</p><div class="palabra">${esc(d.es)}</div>`
         : modo === 'escuchar' ? `<p class="suave chico">Escucha y recuerda la palabra</p><button class="icono" style="font-size:3rem;width:96px;height:96px" data-voz="${esc(d.en)}" aria-label="Escuchar">🔊</button>`
           : `<p class="suave chico">${arg.nuevas && !P.tarjetas[clave] ? 'Palabra nueva' : '¿Qué significa?'}</p><div class="palabra">${esc(d.en)}</div>${d.ipa ? `<div class="ipa">${esc(d.ipa)}</div>` : ''}`;
       vista(arg.titulo, `<div class="barra-prog"><div style="width:${(total - cola.length) / total * 100}%"></div></div>
@@ -299,7 +302,7 @@
       enlazarVoz();
       if (modo !== 'es-en' && P.autoVoz) voz(d.en);
       en('#ver', () => {
-        $('#fr').innerHTML = `<div class="palabra">${esc(d.en)} ${botonVoz(d.en)}</div>${d.ipa ? `<div class="ipa">${esc(d.ipa)}</div>` : ''}
+        $('#fr').innerHTML = `${ilus(d.en)}<div class="palabra">${esc(d.en)} ${botonVoz(d.en)}</div>${d.ipa ? `<div class="ipa">${esc(d.ipa)}</div>` : ''}
           <div style="font-size:1.3rem;font-weight:600;margin-top:6px">${esc(d.es)}</div>${d.pos ? `<div class="suave chico">${esc(d.pos)}</div>` : ''}
           ${d.ej ? `<div class="ejemplo">${esc(d.ej)} ${botonVoz(d.ej, 'Escuchar ejemplo')}</div><div class="suave chico">${esc(d.ej_es || '')}</div>` : ''}
           ${d.fam ? `<div class="suave chico" style="margin-top:8px">Familia: ${esc(d.fam)}</div>` : ''}`;
@@ -368,7 +371,7 @@
     const t = P.tarjetas[clave];
     const re = new RegExp('\\b' + escRe(clave) + '\\b', 'i');
     const enTextos = K.textos.filter(x => re.test(x.texto)).slice(0, 5);
-    vista(d.en, `<div class="caja"><div class="fila"><div><div class="dato">${esc(d.en)}</div>${d.ipa ? `<div class="suave">${esc(d.ipa)}</div>` : ''}</div>${botonVoz(d.en)}</div>
+    vista(d.en, `<div class="caja">${ilus(d.en, 'ilus centrada')}<div class="fila"><div><div class="dato">${esc(d.en)}</div>${d.ipa ? `<div class="suave">${esc(d.ipa)}</div>` : ''}</div>${botonVoz(d.en)}</div>
       <p style="font-size:1.2rem;margin-top:8px"><b>${esc(d.es)}</b> ${d.pos ? `<span class="suave chico">(${esc(d.pos)})</span>` : ''}</p>
       ${d.ej ? `<p><i>${esc(d.ej)}</i> ${botonVoz(d.ej, 'Escuchar ejemplo')}<br><span class="suave chico">${esc(d.ej_es || '')}</span></p>` : ''}
       ${d.fam ? `<p class="suave chico">Familia y sinónimos: ${esc(d.fam)}</p>` : ''}
@@ -420,7 +423,7 @@
   // Globo de una palabra tocada (lector, series, llamadas): traducción, voz y agregar a tarjetas.
   function globoPalabra(palabra, oracion, glos = {}, alAgregar) {
     const r = L.buscar(palabra, DIC, IRR, glos), base = r ? r.base : palabra.toLowerCase(), d = DIC[base], ya = !!P.tarjetas[base];
-    const g = abrirGlobo(`<div class="fila" style="margin-right:32px"><div><b style="font-size:1.25rem">${esc(palabra)}</b>${r && r.base !== palabra.toLowerCase() ? ` <span class="suave chico">(${esc(r.base)})</span>` : ''}
+    const g = abrirGlobo(`${ilus(base, 'ilus chica')}<div class="fila" style="margin-right:32px"><div><b style="font-size:1.25rem">${esc(palabra)}</b>${r && r.base !== palabra.toLowerCase() ? ` <span class="suave chico">(${esc(r.base)})</span>` : ''}
       ${d && d.ipa ? `<div class="suave chico">${esc(d.ipa)}</div>` : ''}</div>${botonVoz(palabra)}</div>
       <p style="font-size:1.1rem;margin:6px 0 10px">${r ? esc(r.es) : '<span class="suave">No está en el diccionario de la app.</span>'}</p>
       ${r ? `<button class="boton ${ya ? '' : 'primario'}" id="g-add" ${ya ? 'disabled' : ''} style="margin:0">${ya ? 'Ya está en tus tarjetas' : 'Agregar a mis tarjetas'}</button>` : ''}`);
@@ -602,6 +605,7 @@
         vista('Resultado', `<div class="centro"><div class="grande">${aciertos / lista.length >= 0.7 ? '🏆' : '💪'}</div><h2>${aciertos} de ${lista.length}</h2>
           <p>${aciertos / lista.length >= 0.7 ? '¡Muy bien!' : 'Sigue practicando: las palabras falladas volverán pronto al repaso.'}</p></div>
           <button class="boton primario" id="ok">Continuar</button>${arg.plan ? '' : '<button class="boton" id="otra">Otra vez</button>'}`, { menu: 'practicar' });
+        if (aciertos / lista.length >= 0.7) Coti.celebrar();
         en('#ok', () => { if (!pasoHecho(arg.plan)) atras(); });
         en('#otra', () => reemplazar('ejercicios', arg));
         return;
@@ -616,7 +620,7 @@
     const vozBtn = e.voz ? `<div class="fila" style="justify-content:flex-start;gap:4px">${botonVoz(e.voz)}${e.tipo === 'escribir' && e.autoVoz ? '<button class="icono" id="lento" aria-label="Escuchar lento" style="font-size:1rem">🐢</button>' : ''}</div>` : '';
     const titulo = `<h2>${e.preg}</h2>${e.sub ? `<p class="suave">${esc(e.sub)}</p>` : ''}${vozBtn}`;
     const responder = (ok, correcta) => {
-      registrar(e.hab, ok);
+      registrar(e.hab, ok); Coti.sonar(ok ? 'bien' : 'mal');
       if (!ok && e.en && P.tarjetas[e.en]) { const t = P.tarjetas[e.en]; t.vence = Math.min(t.vence, ahora()); t.fallos = (t.fallos || 0) + 1; }
       if (rapido) { setTimeout(() => listo(ok), ok ? 250 : 900); return; }
       const r = $('#r');
@@ -964,7 +968,7 @@
     const alternar = () => { pausa = !pausa; if (pausa) Nativo.callar(); const b = $('#m-pausa'); if (b) b.textContent = pausa ? '▶' : '⏸'; };
     const siguiente = () => { saltar = true; Nativo.callar(); };
     en('#m-pausa', alternar); en('#m-sig', siguiente); en('#m-salir', () => atras());
-    try { if ('mediaSession' in navigator) { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Mi Inglés · Manos libres' }); navigator.mediaSession.setActionHandler('pause', alternar); navigator.mediaSession.setActionHandler('play', alternar); navigator.mediaSession.setActionHandler('nexttrack', siguiente); } } catch (e) { /* opcional */ }
+    try { if ('mediaSession' in navigator) { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Ciguapp · Manos libres' }); navigator.mediaSession.setActionHandler('pause', alternar); navigator.mediaSession.setActionHandler('play', alternar); navigator.mediaSession.setActionHandler('nexttrack', siguiente); } } catch (e) { /* opcional */ }
     const esperar = async ms => { for (let t = 0; vivo() && !saltar && t < ms;) { await sleep(100); if (!pausa) t += 100; } };
     const decir = async (t, o) => { while (vivo() && !saltar) { while (pausa && vivo()) await sleep(150); ultimaAccion = ahora(); if (await Nativo.hablar(t, o) || !pausa) return; } };
     const pon = (id, t) => { const el = $('#' + id); if (el) el.textContent = t; };
@@ -1090,6 +1094,7 @@
         P.corregidos = (P.corregidos || 0) + ok; guardar();
         vista('Corrige el error', `<div class="centro"><div class="grande">${ok / ronda.length >= 0.7 ? '🏆' : '💪'}</div><h2>${ok} de ${ronda.length}</h2><p>${ok / ronda.length >= 0.7 ? '¡Tienes buen ojo!' : 'Estos errores son muy comunes: repítelo otro día.'}</p></div>
           <button class="boton primario" id="ok">Continuar</button><button class="boton" id="otra">Otra ronda</button>`, { menu: 'practicar' });
+        if (ok / ronda.length >= 0.7) Coti.celebrar();
         en('#ok', () => { if (!pasoHecho(arg.plan)) atras(); }); en('#otra', () => reemplazar('corregir', {}));
         return;
       }
@@ -1167,6 +1172,7 @@
       <label><input type="checkbox" id="a-auto" style="width:auto" ${P.autoVoz ? 'checked' : ''}> Leer cada tarjeta en voz alta</label>
       <button class="boton" id="a-probar" style="margin-top:8px">🔊 Probar la voz</button>
       <h3>Pantalla</h3><label for="a-tema">Tema</label>${sel('a-tema', [['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']], P.tema)}
+      <label><input type="checkbox" id="a-son" style="width:auto" ${P.sonidos !== false ? 'checked' : ''}> Sonidos de Cotí</label>
       <label for="a-let">Tamaño de letra</label>${sel('a-let', [[0.9, 'Pequeña'], [1, 'Normal'], [1.15, 'Grande'], [1.3, 'Muy grande']], P.letra)}
       <h3>Recordatorio</h3>${Nativo.esApk() ? `<label><input type="checkbox" id="a-av-on" style="width:auto" ${P.aviso ? 'checked' : ''}> Avisarme si no he practicado</label>
       <input id="a-hora" type="time" value="${esc(P.aviso || '19:00')}" aria-label="Hora del aviso">` : '<p class="suave chico">La versión web no puede avisarte a una hora fija. Pon una alarma diaria en tu teléfono.</p>'}
@@ -1178,8 +1184,9 @@
       <button class="boton" id="a-imp">Importar respaldo</button>
       <button class="boton" id="a-salir">Cambiar de perfil</button>
       <button class="boton peligro" id="a-borrar">Borrar este perfil</button>
-      <p class="suave chico centro">Mi Inglés v${APP_VERSION} · ${VOCAB.length} palabras · ${K.textos.length} textos · ${K.lecciones.length} reglas · sin internet</p>`, { menu: '', sinAjustes: true });
+      <p class="suave chico centro">Ciguapp v${APP_VERSION} · ${VOCAB.length} palabras · ${K.textos.length} textos · ${K.lecciones.length} reglas · sin internet</p>`, { menu: '', sinAjustes: true });
     const cambio = (id, fn, ev = 'change') => en('#' + id, el => { fn(el); guardar(); aplicarApariencia(); }, ev);
+    cambio('a-son', el => { P.sonidos = el.checked; if (el.checked) Coti.sonar('bien'); });
     cambio('a-nom', el => { if (el.value.trim()) P.nombre = el.value.trim(); }, 'input');
     en('#a-av [data-a]', b => { P.avatar = b.dataset.a; app.querySelectorAll('#a-av .chip').forEach(c => c.classList.toggle('si', c === b)); guardar(); });
     cambio('a-niv', el => { P.nivel = el.value; P.plan = null; });
@@ -1236,7 +1243,7 @@
   const instalable = () => !Nativo.esApk() && !enApp() && (!!avisoInstalar || esIos());
   async function instalar() {
     if (avisoInstalar) { avisoInstalar.prompt(); await avisoInstalar.userChoice; avisoInstalar = null; pintar(); return; }
-    dialogo('Instalar en iPhone o iPad', '<p>1. Toca el botón <b>Compartir</b> (cuadro con flecha) de Safari.<br>2. Elige <b>Agregar a pantalla de inicio</b>.<br>3. Abre Mi Inglés desde el ícono nuevo.</p>', [{ id: 'ok', t: 'Entendido', clase: 'primario' }]);
+    dialogo('Instalar en iPhone o iPad', '<p>1. Toca el botón <b>Compartir</b> (cuadro con flecha) de Safari.<br>2. Elige <b>Agregar a pantalla de inicio</b>.<br>3. Abre Ciguapp desde el ícono nuevo.</p>', [{ id: 'ok', t: 'Entendido', clase: 'primario' }]);
   }
   async function copiaAutomatica() {
     if (!PIN || ahora() - (P.ultimaCopia || 0) < 7 * L.DIA || !Nativo.esApk()) return; // shortcut: en la PC no hay copia automática (sería una descarga sin pedirla)
@@ -1288,7 +1295,7 @@
     for (let k = 0; k < 7; k++) {
       const d = new Date(); d.setDate(d.getDate() + k); d.setHours(h, m, 0, 0);
       if (d.getTime() <= ahora() || (k === 0 && cumplida)) continue;
-      lista.push({ at: d.getTime(), titulo: 'Mi Inglés', cuerpo: r > 1 ? `Unos minutos de inglés y mantienes tu racha de ${r} días.` : '¿Practicamos unos minutos de inglés hoy?' });
+      lista.push({ at: d.getTime(), titulo: 'Ciguapp', cuerpo: r > 1 ? `Unos minutos de inglés y mantienes tu racha de ${r} días.` : '¿Practicamos unos minutos de inglés hoy?' });
     }
     Nativo.programarAvisos(lista);
   }

@@ -1,11 +1,13 @@
-/* Mi Inglés: alegre y redondeado (estilo iPhone moderno). Contrastes de texto >= 4.5:1 en claro y oscuro. */
+/* Ciguapp (antes Mi Inglés): paleta de Cotí en docs/identidad/LEEME.md. Alegre y redondeado (estilo iPhone moderno). Contrastes de texto >= 4.5:1 en claro y oscuro. */
 :root {
   --fondo: #f3f1ff; --fondo2: #fff4fa; --tarjeta: #ffffff; --texto: #1b1340; --suave: #5e5a7a; --borde: #e6e3f5;
-  --acento: #5b3ff5; --acento-tenue: #ece8ff; --prim-a: #5b3ff5; --prim-b: #a23bf5;
+  --acento: #5b3ff5; --acento-tenue: #ece8ff; --prim-a: #5b3ff5; --prim-b: #b13cf2;
   --bien: #0b7a45; --bien-tenue: #e2f8ec; --mal: #d12d4a; --mal-tenue: #ffe6ea; --amarillo: #fff0b3;
   --sombra: 0 1px 2px rgba(27, 19, 64, .06), 0 8px 24px rgba(27, 19, 64, .08);
   --vidrio: rgba(255, 255, 255, .72);
   --radio: 24px; --letra: 1;
+  /* Colores de Cotí: verde, amarillo y naranja siempre con texto tinta (nunca blanco) */
+  --coti: #2fbf5a; --oro: #ffd23f; --pico: #ff8a3d; --crema: #fff4c7; --tinta: #1b1340;
   --uva: #7c5cff; --cielo: #1e9bff; --menta: #12b886; --sol: #ffb020; --coral: #ff6b6b; --rosa: #f25aa8; --mar: #00b5c7; --lima: #7ac943;
 }
 @media (prefers-color-scheme: dark) {
@@ -80,7 +82,7 @@ label { font-weight: 700; font-size: .9rem; }
 .chip { min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 2px solid transparent; background: var(--tarjeta); color: var(--texto); font-size: .88rem; font-weight: 600; box-shadow: var(--sombra); }
 .chip.si { background: var(--acento-tenue); border-color: var(--acento); color: var(--acento); }
 
-.anillo { --p: 0; width: 96px; height: 96px; border-radius: 50%; background: conic-gradient(var(--prim-a), var(--prim-b) calc(var(--p) * 1%), var(--borde) 0); display: grid; place-items: center; flex: none !important; }
+.anillo { --p: 0; width: 96px; height: 96px; border-radius: 50%; background: conic-gradient(var(--coti), #8ef05a calc(var(--p) * 1%), var(--borde) 0); display: grid; place-items: center; flex: none !important; }
 .anillo div { width: 74px; height: 74px; border-radius: 50%; background: var(--tarjeta); display: grid; place-items: center; font-weight: 800; }
 .dato { font-size: 1.7rem; font-weight: 800; }
 .pasos { list-style: none; padding: 0; margin: 0; }
@@ -102,7 +104,7 @@ label { font-weight: 700; font-size: .9rem; }
 .respuesta.mal { background: var(--mal-tenue); color: var(--mal); }
 .respuesta p { color: var(--texto); margin: 6px 0 0; }
 .barra-prog { height: 10px; border-radius: 999px; background: var(--borde); margin-bottom: 16px; overflow: hidden; }
-.barra-prog div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--prim-a), var(--prim-b)); transition: width .3s; }
+.barra-prog div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--coti), #8ef05a); transition: width .3s; }
 
 .lectura { font-size: 1.12rem; line-height: 1.75; }
 .lectura .w { border-radius: 6px; cursor: pointer; }
@@ -186,3 +188,16 @@ label { font-weight: 700; font-size: .9rem; }
 .centro { text-align: center; }
 .grande { font-size: 3.2rem; margin: 8px 0; }
 :focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+
+/* Cotí: mascota, lema y confeti */
+.coti-grande { width: 168px; height: auto; margin: 12px auto 4px; display: block; filter: drop-shadow(0 10px 18px rgba(42, 15, 107, .25)); animation: coti-baila 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+.coti-mediano { width: 92px; height: auto; margin: 4px auto 0; display: block; animation: coti-baila 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes coti-baila { 0%, 100% { transform: rotate(-4deg) translateY(0); } 50% { transform: rotate(4deg) translateY(-6px); } }
+.lema { font-weight: 800; background: linear-gradient(90deg, var(--prim-a), var(--prim-b)); -webkit-background-clip: text; background-clip: text; color: transparent; margin-top: -6px; }
+@media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) .lema { background-image: linear-gradient(90deg, #a99bff, #d58cff); } }
+:root[data-tema="oscuro"] .lema { background-image: linear-gradient(90deg, #a99bff, #d58cff); }
+#confeti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; }
+@media (prefers-reduced-motion: reduce) { .coti-grande, .coti-mediano { animation: none; } }
+.ilus { width: 160px; height: 160px; border-radius: 28px; object-fit: cover; box-shadow: var(--sombra); margin-bottom: 8px; background: var(--crema); }
+.ilus.centrada { display: block; margin: 0 auto 12px; }
+.ilus.chica { width: 96px; height: 96px; border-radius: 20px; display: block; margin-bottom: 8px; }

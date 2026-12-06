@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-262 -268 520 500">
+  <defs>
+    <linearGradient id="pluma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ef05a"/><stop offset="1" stop-color="#2fbf5a"/></linearGradient>
+    <linearGradient id="pico" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc24a"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>
+    <clipPath id="cabeza"><ellipse cx="-10" cy="10" rx="200" ry="210"/></clipPath>
+  </defs>
+  <ellipse cx="-10" cy="10" rx="200" ry="210" fill="url(#pluma)"/>
+  <path clip-path="url(#cabeza)" d="M-190 -60c20-130 120-150 200-140 70 8 120 50 140 110-60-30-130-40-200-30-60 8-100 30-140 60z" fill="#fff"/>
+  <circle cx="-95" cy="75" r="34" fill="#ff9ab8"/>
+  <circle cx="-40" cy="-10" r="52" fill="#fff"/>
+  <circle cx="-30" cy="-6" r="32" fill="#1b1340"/>
+  <circle cx="-18" cy="-20" r="11" fill="#fff"/>
+  <path d="M40 -60C130 -90 240 -40 236 60c-2 30-18 52-34 62 6-40-20-70-60-76-40-6-80 0-110 10z" fill="url(#pico)"/>
+  <path d="M45 40c50-14 110-12 140 6-14 46-70 66-120 52-14-4-22-20-20-58z" fill="#ff8a3d"/>
+  <path d="M55 46c40-10 85-8 112 4-20 22-60 30-108 18z" fill="#c2185b" opacity=".8"/>
+  <path d="M-195 -30c0-150 120-230 230-220" fill="none" stroke="#5b3ff5" stroke-width="26" stroke-linecap="round"/>
+  <rect x="-240" y="-40" width="80" height="130" rx="40" fill="#5b3ff5"/>
+  <rect x="-226" y="-24" width="52" height="98" rx="26" fill="#ffd23f"/>
+</svg>
