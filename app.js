@@ -1,7 +1,7 @@
 // Mi Inglés: pantallas y flujo. Todo local: el perfil vive en IndexedDB (db.js) y el contenido en contenido.js.
 (function () {
   'use strict';
-  const APP_VERSION = '3.6.0';
+  const APP_VERSION = '3.7.0';
   const L = window.Logica, K = window.CONTENIDO || { palabras: [], textos: [], lecciones: [], prueba: [], pares: [], irregulares: [] };
   const $ = s => document.querySelector(s);
   const app = $('#app');
@@ -140,7 +140,7 @@
       else msg.textContent = `PIN incorrecto. Te quedan ${5 - perfil.fallosPin} intentos.`;
       $('#pin').value = ''; await DB.guardar(perfil);
     }, 'submit');
-    en('#olvido', () => dialogo('PIN olvidado', '<p>El PIN no se puede recuperar porque no hay servidor. Puedes restaurar un respaldo (con el PIN que tenía) o borrar este perfil desde la pantalla de inicio de sesión de otro perfil.</p>', [{ id: 'r', t: 'Restaurar respaldo', clase: 'primario' }, { id: 'c', t: 'Cerrar' }]).then(r => { if (r.id === 'r') importar(); }));
+    en('#olvido', async () => { const tu = FAM && await FAM.tutorDe(perfil); if (tu) return dialogo('PIN olvidado', `<p>Pide a <b>${esc(tu.nombre)}</b> que te ponga un PIN nuevo en Ajustes → Familia.</p>`, [{ id: 'c', t: 'Entendido', clase: 'primario' }]); return dialogo('PIN olvidado', '<p>El PIN no se puede recuperar porque no hay servidor. Puedes restaurar un respaldo (con el PIN que tenía) o borrar este perfil desde la pantalla de inicio de sesión de otro perfil.</p>', [{ id: 'r', t: 'Restaurar respaldo', clase: 'primario' }, { id: 'c', t: 'Cerrar' }]).then(r => { if (r.id === 'r') importar(); }); });
   };
 
   // Crea el perfil desde la bienvenida (el nivel ya viene de la aventura). Devuelve false si no se pudo.
@@ -863,6 +863,7 @@
   const CAMINOS = [
     { id: 'llamadas', e: '📞', t: 'Llamadas', s: 'Conversa por teléfono' },
     { id: 'charla', e: '🤖', t: 'Conversar con IA', s: 'Sin guion · gratis' },
+    { id: 'cuentalo', e: '📝', t: 'Lee y cuéntalo', s: 'Tu tema, tus palabras' },
     { id: 'series', e: '🎬', t: 'Series y videos', s: 'Subtítulos dobles' },
     { id: 'manos', e: '🎧', t: 'Manos libres', s: 'Escucha y responde' },
     { id: 'voces', e: '🎭', t: 'Historias con voces', s: 'Diálogos actuados' },
@@ -878,6 +879,7 @@
     if (id === 'series') return ir('series', f);
     if (id === 'manos') return ir('manos', f);
     if (id === 'charla') return ir('charla');
+    if (id === 'cuentalo') return ir('cuentalo');
     if (id === 'llamadas') return plan && ref ? ir('llamada', Object.assign({ id: ref }, f)) : ir('llamadas');
     if (id === 'voces') return plan && ref ? ir('leer', Object.assign({ id: ref }, f)) : ir('voces');
     if (id === 'corregir') return ir('corregir', f);
@@ -899,6 +901,8 @@
   const xp = () => P.hist.reduce((s, h) => s + (h.ok ? 10 : 3), 0);
   const CHARLA = window.registrarCharla ? window.registrarCharla({ vista, en, $, esc, ir, atras, aviso, guardar, registrar, confirmar, fmt, Cripto, Nativo, perfil: () => P, pin: () => PIN, tope: () => pila[pila.length - 1], vivo: () => { ultimaAccion = ahora(); }, palabras: () => palabrasEnEstudio().slice(0, 6).map(p => p.en) }, PANT) : null;
   const JUEGOS = window.registrarJuegos ? window.registrarJuegos({ vista, en, $, esc, voz, guardar, ir, atras, reemplazar, aviso, ilus, ILUS, VOCAB, L, registrar, hoy, K, Coti: window.Coti, perfil: () => P }, PANT) : null;
+  const CUENTA = window.registrarCuentalo ? window.registrarCuentalo({ vista, en, $, esc, ir, atras, reemplazar, aviso, guardar, registrar, voz, Nativo, K, L, Coti: window.Coti, IA: CHARLA, perfil: () => P, tope: () => pila[pila.length - 1] }, PANT) : null;
+  const FAM = window.registrarFamilia ? window.registrarFamilia({ vista, en, esc, aviso, dialogo, confirmar, DB, Cripto, L, hoy, perfil: () => P, perfilNuevo, AVATARES }, PANT) : null;
   const BIENV = window.registrarBienvenida ? window.registrarBienvenida({ vista, en, $, esc, ir, aviso, voz, ilus, ILUS, VOCAB, L, K, Coti: window.Coti, AVATARES, crearCuenta, islas: () => (JUEGOS ? JUEGOS.ISLAS : []) }, PANT) : null;
 
   // --- Series y videos: video propio + subtítulos .srt/.vtt (inglés y, si hay, español). Nada sale del equipo. ---
@@ -1085,7 +1089,7 @@
     en('#l-no', () => atras());
     en('#l-si', () => enLlamada());
     function enLlamada() {
-      const t0 = ahora(); let i = 0, ok = 0, fallos = 0, ayudado = false, terminado = false;
+      const t0 = ahora(), dichos = []; let i = 0, ok = 0, fallos = 0, ayudado = false, terminado = false, vistos = 0;
       vista('Llamada', `<div class="llamada"><div class="llamada-cab"><span class="avatar-chico" aria-hidden="true">${esc(c.avatar || '📞')}</span><div style="flex:1"><b>${esc(c.quien || '')}</b><div class="suave chico" id="l-t">0:00</div></div><button class="redondo rojo chico-btn" id="l-colgar" aria-label="Colgar">✕</button></div>
         <div class="chat" id="chat"></div><div id="l-ctrl"></div></div>`, { menu: 'practicar' });
       const tick = setInterval(() => { if (!vivo() || terminado) return clearInterval(tick); const el = $('#l-t'); if (el) el.textContent = fmt((ahora() - t0) / 1000); ultimaAccion = ahora(); }, 1000);
@@ -1094,7 +1098,7 @@
       async function turno() {
         if (!vivo() || terminado) return;
         if (i >= c.turnos.length) { $('#l-ctrl').innerHTML = ''; if (c.cierre) { burbuja('ella', esc(c.cierre)); await Nativo.hablar(c.cierre, ELLA); } return fin(); }
-        const u = c.turnos[i]; fallos = 0; ayudado = false;
+        const u = c.turnos[i]; fallos = 0; ayudado = false; vistos++;
         const b = burbuja('ella', `<span class="dice ${subt ? '' : 'oculto'}">${marcar(u.dice, () => '')}</span>${u.dice_es ? `<div class="trad-l suave chico" hidden>${esc(u.dice_es)}</div>` : ''}`);
         b.addEventListener('click', () => b.querySelector('.dice').classList.remove('oculto'));
         b.querySelectorAll('.w').forEach(w => w.addEventListener('click', ev => { if (b.querySelector('.dice.oculto')) return; ev.stopPropagation(); globoPalabra(w.dataset.w, u.dice); }));
@@ -1128,19 +1132,29 @@
       }
       function responder(u, texto) {
         if (terminado) return;
-        const bien = L.cumpleRespuesta(texto, u.respuestas) >= 0.6;
-        burbuja('yo ' + (bien ? 'bien' : 'mal'), `${esc(texto)}${bien ? ' ✓' : ''}`);
+        const m = L.mejorRespuesta(texto, u.respuestas), bien = m.s >= 0.6, r = u.respuestas[m.k];
+        burbuja('yo ' + (bien ? 'bien' : 'mal'), `${esc(texto)}${bien ? ' ✓' : ''}`); dichos.push(texto);
         registrar('conversacion', bien && !ayudado);
-        if (bien) { if (!ayudado) ok++; i++; $('#l-ctrl').innerHTML = ''; setTimeout(turno, 700); return; }
+        if (bien) { // con ramas: la respuesta elegida decide el paso siguiente (va) y el personaje reacciona (responde)
+          if (!ayudado) ok++; $('#l-ctrl').innerHTML = '';
+          const sig = r.va === 'fin' ? c.turnos.length : r.va ? c.turnos.findIndex(t => t.id === r.va) : i + 1;
+          i = sig < 0 ? i + 1 : sig;
+          if (r.responde) setTimeout(async () => { if (!vivo() || terminado) return; burbuja('ella', `${esc(r.responde)}${r.responde_es ? `<div class="suave chico">${esc(r.responde_es)}</div>` : ''}`); await Nativo.hablar(r.responde, ELLA); turno(); }, 500);
+          else setTimeout(turno, 700);
+          return;
+        }
         fallos++;
         burbuja('nota', fallos >= 2 ? 'Mira estas ideas 👇' : `Casi. ${esc(u.pista || 'Intenta decirlo de otra forma.')}`);
         if (fallos >= 2) ayuda(u);
       }
       function fin() {
         if (terminado || !vivo()) return; terminado = true; clearInterval(tick);
-        const n = c.turnos.length, h = lista('llamadasHechas', {}); h[c.id] = { ok, n, f: ahora() }; guardar();
-        vista('Llamada terminada', `<div class="centro"><div class="grande">${ok / n >= 0.7 ? '🌟' : '📞'}</div><h2>${ok} de ${n} respuestas sin ayuda</h2><p>Duración: ${fmt((ahora() - t0) / 1000)}</p><p class="suave">${ok / n >= 0.7 ? '¡Excelente conversación!' : 'Repite la llamada: cada vez te saldrá más fácil.'}</p></div>
+        const n = Math.max(1, vistos), h = lista('llamadasHechas', {}); h[c.id] = { ok, n, f: ahora() }; guardar();
+        const errs = L.erroresTipicos(dichos), pal = dichos.join(' ').split(/\s+/).filter(Boolean).length, ramas = c.turnos.some(t => t.respuestas.some(r => r.va || r.responde));
+        vista('Llamada terminada', `<div class="centro"><div class="grande">${ok / n >= 0.7 ? '🌟' : '📞'}</div><h2>${ok} de ${n} respuestas sin ayuda</h2><p>Duración: ${fmt((ahora() - t0) / 1000)} · ${pal} palabras tuyas</p><p class="suave">${ok / n >= 0.7 ? '¡Excelente conversación!' : 'Repite la llamada: cada vez te saldrá más fácil.'}${ramas ? ' Esta llamada cambia según lo que respondas: prueba otras respuestas.' : ''}</p></div>
+          ${errs.length ? `<h3>Para mejorar</h3>${errs.map(e => `<div class="caja error-nota"><p class="mal-texto">✗ ${esc(e.dijiste)}</p><p class="bien-texto">✓ ${esc(e.mejor)}</p><p class="suave chico">${esc(e.regla)}</p></div>`).join('')}<button class="boton" id="cuad">📒 Anotar en mi cuaderno de errores</button>` : ''}
           <button class="boton primario" id="ok">Continuar</button><button class="boton" id="otra">Repetir llamada</button>`, { menu: 'practicar' });
+        en('#cuad', b => { const cu = P.cuaderno = P.cuaderno || []; errs.forEach(e => { if (!cu.some(x => x.t === e.dijiste && x.c === e.mejor)) cu.unshift({ f: ahora(), p: 'En la llamada «' + c.titulo + '» dijiste:', t: e.dijiste, c: e.mejor, x: e.regla, en: '', n: 1 }); }); cu.length = Math.min(cu.length, 150); guardar(); b.disabled = true; b.textContent = '✅ Anotado en tu cuaderno'; });
         en('#ok', () => { if (!pasoHecho(arg.plan)) atras(); }); en('#otra', () => reemplazar('llamada', { id: c.id }));
       }
       turno();
@@ -1227,6 +1241,7 @@
       <label for="a-meta">Meta diaria</label>${sel('a-meta', [5, 10, 15, 20].map(m => [m, m + ' minutos']), P.meta)}
       <label>Intereses</label><div class="chips" id="a-in">${INTERESES.map(t => `<button class="chip ${P.intereses.includes(t) ? 'si' : ''}" data-i="${t}">${t}</button>`).join('')}</div>
       <button class="boton" id="a-pin">Cambiar PIN</button>
+      ${P.modo !== 'nino' && FAM ? '<button class="boton" id="a-fam">👨‍👩‍👧 Familia: perfiles de mis niños</button>' : ''}
       ${P.modo !== 'nino' ? '<h3>Inteligencia artificial</h3><button class="boton" id="a-ias">🤖 Mis IAs (conversar sin guion, gratis)</button>' : ''}
       <h3>Estudio</h3><label for="a-nue">Palabras nuevas por día</label><input id="a-nue" type="number" min="0" max="50" value="${P.nuevasDia}">
       <label for="a-rep">Repasos máximos por día</label><input id="a-rep" type="number" min="10" max="500" value="${P.repasosMax}">
@@ -1241,7 +1256,9 @@
       <label><input type="checkbox" id="a-son" style="width:auto" ${P.sonidos !== false ? 'checked' : ''}> Sonidos de Cotí</label>
       <label for="a-let">Tamaño de letra</label>${sel('a-let', [[0.9, 'Pequeña'], [1, 'Normal'], [1.15, 'Grande'], [1.3, 'Muy grande']], P.letra)}
       <h3>Recordatorio</h3>${Nativo.esApk() ? `<label><input type="checkbox" id="a-av-on" style="width:auto" ${P.aviso ? 'checked' : ''}> Avisarme si no he practicado</label>
-      <input id="a-hora" type="time" value="${esc(P.aviso || '19:00')}" aria-label="Hora del aviso">` : '<p class="suave chico">La versión web no puede avisarte a una hora fija. Pon una alarma diaria en tu teléfono.</p>'}
+      <input id="a-hora" type="time" value="${esc(P.aviso || '19:00')}" aria-label="Hora del aviso">` : `<label><input type="checkbox" id="a-avw" style="width:auto" ${P.avisoWeb ? 'checked' : ''}> Avisarme si no he practicado</label>
+      <input id="a-hora" type="time" value="${esc(P.aviso || '19:00')}" aria-label="Hora del aviso"><p class="suave chico" id="a-avn"></p>
+      <button class="boton" id="a-ics">📅 Agregar a mi calendario (aviso diario seguro)</button>`}
       <h3>Datos y copia de seguridad</h3>
       <p class="suave chico">${Nativo.esApk() ? `Última copia automática: ${P.ultimaCopia ? new Date(P.ultimaCopia).toLocaleDateString('es-DO') : 'ninguna'}. Se guardan en Documentos/MiIngles (las 4 más nuevas).` : `Último respaldo: ${P.ultimaCopia ? new Date(P.ultimaCopia).toLocaleDateString('es-DO') : 'ninguno'}. En la web el archivo va a Descargas; la app te lo recuerda cada semana.`}</p>
       <label><input type="checkbox" id="a-cif" style="width:auto" ${P.cifrar ? 'checked' : ''}> Proteger los respaldos con mi PIN</label>
@@ -1253,6 +1270,7 @@
       <p class="suave chico centro">Ciguapp v${APP_VERSION} · ${VOCAB.length} palabras · ${K.textos.length} textos · ${K.lecciones.length} reglas · sin internet</p>`, { menu: '', sinAjustes: true });
     const cambio = (id, fn, ev = 'change') => en('#' + id, el => { fn(el); guardar(); aplicarApariencia(); }, ev);
     en('#a-ias', () => ir('misias'));
+    en('#a-fam', () => ir('familia'));
     cambio('a-son', el => { P.sonidos = el.checked; if (el.checked) Coti.sonar('bien'); });
     en('#a-voces', async b => {
       b.disabled = true; const ks = self.VOCES || [], c = await caches.open('mi-ingles-voces'); // la misma caché que usa sw.js
@@ -1265,8 +1283,12 @@
     });
     cambio('a-nom', el => { if (el.value.trim()) P.nombre = el.value.trim(); }, 'input');
     en('#a-av [data-a]', b => { P.avatar = b.dataset.a; app.querySelectorAll('#a-av .chip').forEach(c => c.classList.toggle('si', c === b)); guardar(); });
-    en('#a-modo', async el => { // pasar de niño a adulto pide el PIN
-      if (el.value === 'adulto' && P.modo === 'nino' && !(await verificarPin('Cambiar a perfil de adulto'))) { el.value = 'nino'; return; }
+    en('#a-modo', async el => { // pasar de niño a adulto pide el PIN del tutor (o el propio si no tiene tutor)
+      if (el.value === 'adulto' && P.modo === 'nino') {
+        const tu = FAM && await FAM.tutorDe(P), pin = tu ? await pedirPin('Cambiar a perfil de adulto', `Escribe el PIN de ${tu.nombre} (tutor).`) : null;
+        const ok = tu ? pin != null && await Cripto.pinCorrecto(pin, tu) : await verificarPin('Cambiar a perfil de adulto');
+        if (!ok) { if (tu && pin != null) aviso('PIN incorrecto'); el.value = 'nino'; return; }
+      }
       P.modo = el.value; guardar(); aplicarApariencia();
     }, 'change');
     cambio('a-niv', el => { P.nivel = el.value; P.plan = null; });
@@ -1283,7 +1305,12 @@
     cambio('a-tema', el => { P.tema = el.value; });
     cambio('a-let', el => { P.letra = +el.value; });
     cambio('a-av-on', el => { P.aviso = el.checked ? ($('#a-hora').value || '19:00') : ''; reprogramarAvisos(); });
-    cambio('a-hora', el => { if (P.aviso) { P.aviso = el.value || '19:00'; reprogramarAvisos(); } });
+    cambio('a-hora', el => { if (P.aviso || !Nativo.esApk()) { P.aviso = el.value || '19:00'; reprogramarAvisos(); } });
+    const NOTA = { ok: '✅ Cotí te avisará después de esa hora si no has practicado (con la app instalada en la pantalla de inicio).', 'sin-permiso': 'Permite las notificaciones de Ciguapp en tu navegador para recibir el aviso.', 'sin-periodico': 'Este navegador no permite avisos automáticos. Usa «Agregar a mi calendario»: el calendario te avisa todos los días.', off: '' };
+    const notaAviso = async pedir => { const n = $('#a-avn'); if (n) n.textContent = NOTA[await avisosWeb(pedir)] || ''; };
+    if ($('#a-avw')) notaAviso(false);
+    en('#a-avw', async el => { P.avisoWeb = el.checked; if (el.checked && !P.aviso) P.aviso = $('#a-hora').value || '19:00'; guardar(true); notaAviso(true); }, 'change');
+    en('#a-ics', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.ics(P.aviso || $('#a-hora').value, P.meta, ahora())], { type: 'text/calendar' })); a.download = 'ciguapp-practica.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); aviso('Abre el archivo para agregarlo a tu calendario'); });
     cambio('a-cif', el => { P.cifrar = el.checked; });
     en('#a-pin', async () => {
       const r = await dialogo('Cambiar PIN', '<form><label>PIN actual</label><input name="a" type="password" inputmode="numeric" class="pin" maxlength="6"><label>PIN nuevo (4 a 6 números)</label><input name="b" type="password" inputmode="numeric" class="pin" maxlength="6"><label>Repite el PIN nuevo</label><input name="c" type="password" inputmode="numeric" class="pin" maxlength="6"></form>', [{ id: 'no', t: 'Cancelar' }, { id: 'si', t: 'Cambiar', clase: 'primario' }]);
@@ -1379,6 +1406,17 @@
       lista.push({ at: d.getTime(), titulo: 'Ciguapp', cuerpo: r > 1 ? `Unos minutos de inglés y mantienes tu racha de ${r} días.` : '¿Practicamos unos minutos de inglés hoy?' });
     }
     Nativo.programarAvisos(lista);
+  }
+
+  // Recordatorio web sin servidor: permiso de notificaciones + sincronización periódica (Chrome con la app instalada). El service worker revisa si falta practicar.
+  async function avisosWeb(pedir) {
+    if (!P || !P.avisoWeb) return 'off';
+    if (!('Notification' in window)) return 'sin-periodico';
+    if (pedir && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) { /* sin permiso */ } }
+    if (Notification.permission !== 'granted') return 'sin-permiso';
+    const reg = 'serviceWorker' in navigator && location.protocol !== 'file:' ? await navigator.serviceWorker.getRegistration() : null;
+    if (!reg || !reg.periodicSync) return 'sin-periodico';
+    try { await reg.periodicSync.register('recordatorio', { minInterval: 6 * 3600 * 1000 }); return 'ok'; } catch (e) { return 'sin-periodico'; }
   }
 
   // PWA: sin internet (service worker) y pedir que el navegador no borre los datos para liberar espacio.

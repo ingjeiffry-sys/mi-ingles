@@ -253,5 +253,5 @@ ${trans}`;
     if (inf && inf.fluidez && inf.fluidez.puntos >= 70 && window.Coti) Coti.celebrar();
   }
 
-  return { recifrar, ESCENAS, DEBATES };
+  return { recifrar, ESCENAS, DEBATES, gemini, clave, mensajeError };
 };

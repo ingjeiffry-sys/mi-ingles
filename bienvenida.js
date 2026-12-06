@@ -13,7 +13,7 @@ window.registrarBienvenida = function (api, PANT) {
   const borrarB = () => localStorage.removeItem(CLAVE);
 
   const coti = (texto, pose = 'saluda') => `<div class="saludo-coti"><img src="${Coti.pose(pose)}" class="coti-mediano" alt="Cotí"><div class="globo-coti">${texto}</div></div>`;
-  const puntos = (i, n) => `<div class="pasos-b" aria-label="Paso ${i + 1} de ${n}">${Array.from({ length: n }, (_, k) => `<span class="${k < i ? 'hecho' : k === i ? 'ahora' : ''}"></span>`).join('')}</div>`;
+  const puntos = (i, n) => `<div class="pasos-b" role="img" aria-label="Paso ${i + 1} de ${n}">${Array.from({ length: n }, (_, k) => `<span class="${k < i ? 'hecho' : k === i ? 'ahora' : ''}"></span>`).join('')}</div>`;
   const islaDe = n => (api.islas().find(x => x.nivel === n) || { id: 'coti', t: 'Isla Cotí', e: '🏝️' });
   const azar = a => a[(Math.random() * a.length) | 0];
   const BIEN = ['¡Vas volando! 🚀', '¡Eso es!', '¡Qué nivel! 😎', '¡Perfecto!', '¡Sigue así!'], ANIMO = ['¡Tranquilo, seguimos!', 'Esa era difícil. ¡Otra!', '¡No pasa nada! Vamos.'];

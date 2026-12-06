@@ -181,6 +181,50 @@
     return { tokens, malos };
   }
 
-  const L = { DIA, MIN, NIVELES, nuevaTarjeta, repasar, dominada, dificil, fecha, menosDias, racha, candidatos, buscar, nivelPrueba, escalera, sopa, normalizar, compararPalabras, parecido, mezclar, palabrasPorMeta, leerSubtitulos, solapada, secuenciaRecuerdo, cumpleRespuesta, tokensError };
+  // Archivo de calendario (.ics): evento diario a la hora hh:mm (hora local, sin zona), duración = meta en minutos, con alarma.
+  function ics(hora, meta, hoyMs) {
+    const [h, m] = String(hora || '19:00').split(':').map(Number), d = new Date(hoyMs), p2 = n => String(n).padStart(2, '0');
+    const dia = d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()), sello = new Date(hoyMs).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ciguapp//ES', 'BEGIN:VEVENT', 'UID:practica-diaria@ciguapp', 'DTSTAMP:' + sello,
+      `DTSTART:${dia}T${p2(h)}${p2(m)}00`, `DURATION:PT${Math.max(5, +meta || 10)}M`, 'RRULE:FREQ=DAILY', 'SUMMARY:Practicar inglés con Ciguapp',
+      'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:Cotí te espera', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n';
+  }
+
+  // Motor 1 con ramas: la respuesta esperada que más se parece a lo dicho → { k: índice, s: 0..1 } (1 = dijo todas sus palabras clave).
+  function mejorRespuesta(dicho, respuestas) {
+    const ws = new Set(normalizar(dicho).split(' ')); let k = 0, s = 0;
+    respuestas.forEach((r, i) => {
+      const cl = (r.clave || []).map(normalizar).filter(Boolean);
+      const v = cl.length && cl.every(c => c.split(' ').every(x => ws.has(x))) ? 1 : parecido(r.en, dicho);
+      if (v > s) { s = v; k = i; }
+    });
+    return { k, s };
+  }
+  // Errores típicos de hispanohablantes (sin IA): patrón → corrección y regla. Devuelve [{ dijiste, mejor, regla }].
+  const PATRONES = [
+    [/\bi have (\d+) years( old)?\b/i, (m, n) => `I'm ${n} years old`, 'La edad se dice con «be»: I am … years old.'],
+    [/\bpeople is\b/i, () => 'people are', '«People» es plural: people are.'],
+    [/(?<!\b(?:does|did|do|will|can|could|would|should|to|let|make|help|may|might|must)\s)\b(he|she|it) (go|have|do|want|like|need|live|work)\b/i, (m, p, v) => `${p} ${v === 'have' ? 'has' : v === 'do' ? 'does' : v === 'go' ? 'goes' : v + 's'}`, 'Tercera persona (he, she, it): el verbo lleva -s.'],
+    [/\b(he|she|it) don'?t\b/i, (m, p) => `${p} doesn't`, 'Con he, she o it se usa «doesn\'t».'],
+    [/\bi am agree\b/i, () => 'I agree', '«Agree» ya es verbo: I agree (sin «am»).'],
+    [/\bmore (big|small|cheap|fast|easy|good|bad)\b/i, (m, a) => ({ big: 'bigger', small: 'smaller', cheap: 'cheaper', fast: 'faster', easy: 'easier', good: 'better', bad: 'worse' })[a.toLowerCase()], 'Adjetivos cortos: -er (bigger), no «more big».'],
+    [/\bdepend of\b/i, () => 'depends on', 'Se dice «depend on».'],
+    [/\b(yesterday|last (?:night|week|year)) i (go|eat|buy|have|see|do)\b/i, (m, t, v) => `${t} I ${({ go: 'went', eat: 'ate', buy: 'bought', have: 'had', see: 'saw', do: 'did' })[v.toLowerCase()]}`, 'Con yesterday o last … el verbo va en pasado.'],
+    [/\bexplain me\b/i, () => 'explain to me', 'Se dice «explain to me».'],
+    [/\bthe (life|nature|people) is\b/i, (m, n) => `${n} is`, 'En general, sin «the»: life is…'],
+    [/\bi want that you\b/i, () => 'I want you to', '«Want» + persona + to: I want you to…'],
+    [/\bcan you repeat me\b/i, () => 'can you repeat that', 'Se dice «Can you repeat that?».']
+  ];
+  function erroresTipicos(frases) {
+    const vistos = new Set(), out = [];
+    for (const f of frases) for (const [re, arreglo, regla] of PATRONES) {
+      const m = String(f).match(re); if (!m) continue;
+      const mejor = arreglo(...m); if (!mejor || vistos.has(m[0].toLowerCase())) continue;
+      vistos.add(m[0].toLowerCase()); out.push({ dijiste: m[0], mejor, regla });
+    }
+    return out;
+  }
+
+  const L = { ics, mejorRespuesta, erroresTipicos, DIA, MIN, NIVELES, nuevaTarjeta, repasar, dominada, dificil, fecha, menosDias, racha, candidatos, buscar, nivelPrueba, escalera, sopa, normalizar, compararPalabras, parecido, mezclar, palabrasPorMeta, leerSubtitulos, solapada, secuenciaRecuerdo, cumpleRespuesta, tokensError };
   if (typeof module !== 'undefined' && module.exports) module.exports = L; else raiz.Logica = L;
 })(this);

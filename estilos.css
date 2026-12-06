@@ -323,3 +323,13 @@ label { font-weight: 700; font-size: .9rem; }
 .insignia { display: inline-block; margin: 2px 0 8px; padding: 8px 18px; border-radius: 999px; background: linear-gradient(135deg, var(--oro), #ffb84d); color: var(--tinta); font-weight: 800; box-shadow: var(--sombra); animation: revelar .9s .5s both; }
 .premios { display: flex; gap: 10px; justify-content: center; } .premios span { background: var(--tarjeta); border-radius: 16px; padding: 8px 14px; box-shadow: var(--sombra); font-size: 1.05rem; }
 @media (prefers-reduced-motion: reduce) { .mar-coti, .estrellas-b .ahora, .racha, .pop, .sacudir, .calcula img, .puntitos i, .revelar, .insignia { animation: none; } .mar-coti, .mar-isla { transition: none; } }
+
+/* Familia (v3.7) */
+.familia-nino .fila { margin-top: 0; }
+.rejilla-datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.rejilla-datos div { background: var(--fondo); border-radius: 14px; padding: 8px 6px; text-align: center; }
+.rejilla-datos b { display: block; font-size: 1.15rem; } .rejilla-datos span { font-size: .78rem; color: var(--suave, #6b6385); }
+
+/* Lee y cuéntalo (v3.7) */
+.texto-largo p { line-height: 1.6; margin: 0 0 12px; font-size: 1.05rem; }
+#c-dicho { width: 100%; font: inherit; border-radius: 16px; padding: 12px; border: 2px solid var(--borde, #ddd); background: var(--tarjeta); color: var(--texto); }
