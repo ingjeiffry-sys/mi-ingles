@@ -1,5 +1,5 @@
-// Sin internet: guarda toda la app en caché. tools/web.ps1 cambia v3.5.0-20261206091731 en cada versión publicada.
-const CACHE = 'mi-ingles-v3.5.0-20261206091731';
+// Sin internet: guarda toda la app en caché. tools/web.ps1 cambia v3.6.0-20261206100954 en cada versión publicada.
+const CACHE = 'mi-ingles-v3.6.0-20261206100954';
 const VOCES = 'mi-ingles-voces'; // aparte: no se borra al publicar una versión nueva
 importScripts('ilustraciones.js'); // self.ILUS: palabras con ilustración (se guardan para usar sin internet)
 const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'contenido.js', 'logica.js', 'cripto.js', 'db.js', 'nativo.js', 'coti.js', 'coti.svg', 'icon-180.png', 'ilustraciones.js', 'voces.js', 'juegos.js','charla.js','bienvenida.js', ...['celebra', 'piensa', 'animo', 'vuela', 'duerme', 'saluda'].map(n => `img/coti/${n}.webp`), ...['coti', 'arena', 'palmas', 'viento', 'pico'].map(n => `img/islas/${n}.webp`), 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];

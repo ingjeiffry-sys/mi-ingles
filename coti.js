@@ -24,7 +24,10 @@ window.Coti = (function () {
     mal: () => { nota(420, 300, 0, 0.18, 0.12, 'sine'); },                                        // «uh» suave, sin castigar
     paso: () => { nota(880, 1320, 0, 0.1); nota(1320, 1760, 0.1, 0.14); },
     logro: () => { [523, 659, 784, 1047].forEach((f, i) => nota(f, f * 1.01, i * 0.11, 0.22, 0.16, 'square')); nota(1600, 2600, 0.5, 0.18); }, // fanfarria + pío
-    toque: () => { nota(1400, 1800, 0, 0.05, 0.08); }
+    toque: () => { nota(1400, 1800, 0, 0.05, 0.08); },
+    moneda: () => { nota(1800, 1800, 0, 0.06, 0.1, 'square'); nota(2700, 2700, 0.06, 0.16, 0.1, 'square'); },
+    racha: () => { [784, 988, 1175, 1568].forEach((f, i) => nota(f, f * 1.02, i * 0.07, 0.1, 0.12, 'square')); },
+    redoble: () => { for (let i = 0; i < 22; i++) nota(140, 110, i * 0.075, 0.06, 0.04 + i * 0.006, 'square'); }   // tambores antes del resultado
   };
   // Música que sube: una nota más aguda en cada reto de la aventura (n = 0, 1, 2…).
   api.subida = n => { if (!api.activo) return; try { const f = 392 * Math.pow(2, n / 6); nota(f, f, 0, 0.16, 0.12, 'square'); nota(f * 1.5, f * 1.5, 0.12, 0.2, 0.1, 'square'); } catch (e) { /* sin audio */ } };
@@ -59,6 +62,25 @@ window.Coti = (function () {
   };
   // Cotí en poses (arte de Canva, src/img/coti): celebra, piensa, animo, vuela, duerme, saluda.
   api.pose = n => 'img/coti/' + n + '.webp';
-  api.celebrar = () => { api.sonar('logro'); api.confeti(); };
+  api.celebrar = (seg) => { api.sonar('logro'); api.confeti(seg); };
+  // Chispas que salen de un botón (acierto). Con «reducir movimiento» no hay chispas.
+  api.chispas = el => {
+    if (quieto() || !el) return; const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    for (let n = 0; n < 14; n++) {
+      const s = document.createElement('span'), a = n / 14 * 6.28, d = 50 + Math.random() * 40; s.className = 'chispa'; s.setAttribute('aria-hidden', 'true');
+      s.style.cssText = `left:${x}px;top:${y}px;background:${COLORES[n % COLORES.length]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px`;
+      document.body.appendChild(s); setTimeout(() => s.remove(), 800);
+    }
+  };
+  // Texto que sube desde un elemento («+10 🪙»).
+  api.flotar = (el, texto) => {
+    if (!el) return; const r = el.getBoundingClientRect(), s = document.createElement('span'); s.className = 'flota'; s.textContent = texto; s.setAttribute('aria-hidden', 'true');
+    s.style.left = (r.left + r.width / 2) + 'px'; s.style.top = r.top + 'px'; document.body.appendChild(s); setTimeout(() => s.remove(), 1100);
+  };
+  // Cuenta de 0 a n en un elemento (monedas del resultado), con «ding».
+  api.contar = (el, n) => {
+    if (!el) return; if (quieto() || !n) { el.textContent = n; return; } const t0 = performance.now(), dur = 900;
+    (function paso(t) { const f = Math.min(1, (t - t0) / dur); el.textContent = Math.round(n * f); if (f < 1) requestAnimationFrame(paso); else api.sonar('moneda'); })(t0);
+  };
   return api;
 })();

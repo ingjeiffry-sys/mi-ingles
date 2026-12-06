@@ -276,3 +276,50 @@ label { font-weight: 700; font-size: .9rem; }
 .isla-e { position: relative; display: block; line-height: 0; }
 .isla-img { width: 128px; height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 8px 12px rgba(42, 15, 107, .18)); }
 .isla-e .candado { position: absolute; right: -6px; bottom: 4px; font-size: 1.6rem; line-height: 1; }
+
+/* 10 juegos más (v3.6) */
+.teclado { gap: 6px; } .teclado button { width: 40px; height: 44px; font-size: 1.15rem; border-radius: 12px; }
+.sopa { display: grid; grid-template-columns: repeat(var(--lado), 1fr); gap: 4px; margin: 12px 0; user-select: none; }
+.sopa button { aspect-ratio: 1; border: 0; border-radius: 10px; background: var(--tarjeta); color: var(--texto); font-weight: 800; font-size: 1.05rem; box-shadow: var(--sombra); padding: 0; }
+.sopa button.marca { background: var(--oro); color: var(--tinta); } .sopa button.hallada { background: var(--coti); color: #fff; }
+.fichas { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
+.fichas button { border: 0; border-radius: 14px; padding: 10px 14px; background: var(--oro); color: var(--tinta); font-weight: 700; font-size: 1.05rem; box-shadow: var(--sombra); }
+.fichas button:disabled { opacity: .35; } .fichas button.mal-ficha { background: var(--mal); color: #fff; opacity: 1; }
+.frase-armada { font-size: 1.25rem; font-weight: 700; min-height: 40px; margin: 10px 0; } .frase-armada.bien { color: var(--bien); } .frase-armada.mal { color: var(--mal); }
+.chico-pista { font-size: 1.05rem; padding: 12px 16px; }
+.bomba { font-size: 3rem; animation: flotar 1s ease-in-out infinite; }
+.mecha { height: 10px; border-radius: 5px; background: var(--borde); overflow: hidden; margin: 6px auto; max-width: 260px; } .mecha div { height: 100%; width: 100%; background: linear-gradient(90deg, var(--mal), var(--pico)); transition: width .1s linear; }
+.grupos { display: grid; gap: 10px; } .grupos .si-btn { background: var(--coti); color: #fff; }
+.opciones-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .opciones-2 .opcion { text-align: center; margin: 0; }
+.rompe { position: relative; width: 200px; height: 200px; margin: 0 auto 10px; border-radius: 24px; overflow: hidden; background: var(--crema); }
+.rompe .rompe-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tapas { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
+.tapas span { background: linear-gradient(135deg, var(--prim-a), var(--prim-b)); border: 2px solid var(--fondo); transition: opacity .4s, transform .4s; } .tapas span.fuera { opacity: 0; transform: scale(.6); }
+.marcador { display: flex; align-items: center; justify-content: space-around; font-size: 1.1rem; margin-bottom: 8px; } .duelo-coti { width: 56px; height: auto; }
+@media (prefers-reduced-motion: reduce) { .bomba { animation: none; } .tapas span { transition: none; } }
+
+/* Prueba de nivel festiva (v3.6): mar con islas, Cotí volando, chispas y revelación */
+.mar { position: relative; height: 170px; margin: 0 0 8px; border-radius: 28px; overflow: hidden;
+  background: radial-gradient(ellipse 60% 18% at 30% 100%, rgba(255,255,255,.45), transparent 70%), linear-gradient(180deg, #c9eeff 0%, #8fd8f7 60%, #5cc4ef 100%); }
+.mar-isla { position: absolute; width: 19%; left: calc(var(--n) * 20% + .5%); bottom: calc(6px + var(--n) * 16px); filter: saturate(.55) opacity(.7); transition: transform .5s, filter .5s; }
+.mar-isla.aqui { filter: drop-shadow(0 0 10px rgba(255, 210, 63, .9)); transform: scale(1.14); }
+.mar-coti { position: absolute; width: 52px; left: calc(var(--k) * 20% + 4%); bottom: calc(var(--k) * 16px + 50px); transition: left .8s cubic-bezier(.4, -.3, .4, 1.3), bottom .8s cubic-bezier(.4, -.3, .4, 1.3); animation: flotar 1.2s ease-in-out infinite; z-index: 2; }
+.estrellas-b, .mar-barra { position: absolute; top: 8px; left: 10px; right: 10px; z-index: 3; }
+.estrellas-b { display: flex; gap: 4px; align-items: center; font-size: 1.15rem; }
+.estrellas-b span { transition: transform .3s; } .estrellas-b .ahora { transform: scale(1.3); animation: latir 1s ease-in-out infinite; }
+.racha { margin-left: auto; background: #fff; color: var(--pico); border-radius: 999px; padding: 2px 10px; font-size: .95rem; animation: pop .4s; }
+.mar-barra { margin: 0; background: rgba(255, 255, 255, .55); }
+.chispa { position: fixed; width: 9px; height: 9px; margin: -4px 0 0 -4px; border-radius: 50%; pointer-events: none; z-index: 70; animation: chispa .75s ease-out forwards; }
+@keyframes chispa { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+.flota { position: fixed; z-index: 70; pointer-events: none; font-weight: 800; font-size: 1.3rem; color: var(--tinta); text-shadow: 0 2px 0 var(--oro); animation: flota-sube 1.05s ease-out forwards; }
+@keyframes flota-sube { from { transform: translate(-50%, 0); opacity: 1; } to { transform: translate(-50%, -70px); opacity: 0; } }
+.pop { animation: pop .35s; } @keyframes pop { 50% { transform: scale(1.06); } }
+.sacudir { animation: sacudir .4s; } @keyframes sacudir { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.calcula img { animation: coti-baila .5s ease-in-out infinite; }
+.puntitos i { font-style: normal; animation: parpadeo 1s infinite; } .puntitos i:nth-child(2) { animation-delay: .2s; } .puntitos i:nth-child(3) { animation-delay: .4s; }
+@keyframes parpadeo { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+.isla-grande { width: 210px; height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 12px 18px rgba(42, 15, 107, .25)); }
+.revelar { animation: revelar 1s cubic-bezier(.3, 1.6, .5, 1) both; } @keyframes revelar { from { transform: scale(0) rotate(-25deg); opacity: 0; } }
+.insignia { display: inline-block; margin: 2px 0 8px; padding: 8px 18px; border-radius: 999px; background: linear-gradient(135deg, var(--oro), #ffb84d); color: var(--tinta); font-weight: 800; box-shadow: var(--sombra); animation: revelar .9s .5s both; }
+.premios { display: flex; gap: 10px; justify-content: center; } .premios span { background: var(--tarjeta); border-radius: 16px; padding: 8px 14px; box-shadow: var(--sombra); font-size: 1.05rem; }
+@media (prefers-reduced-motion: reduce) { .mar-coti, .estrellas-b .ahora, .racha, .pop, .sacudir, .calcula img, .puntitos i, .revelar, .insignia { animation: none; } .mar-coti, .mar-isla { transition: none; } }

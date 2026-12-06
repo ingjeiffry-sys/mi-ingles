@@ -99,6 +99,20 @@
     const u = resp[resp.length - 1];
     return { proximo: NIVELES[i], nivel: u ? NIVELES[Math.max(0, NIVELES.indexOf(u.nivel) - (u.ok ? 0 : 1))] : NIVELES[inicio] };
   }
+  // Sopa de letras: coloca cada palabra en horizontal o vertical (sin cruces que choquen) y rellena el resto.
+  // Devuelve { celdas: [lado*lado letras], puestas: [{w, i0, paso}] } (paso 1 = horizontal, lado = vertical). Las que no caben se omiten.
+  function sopa(palabras, lado = 8, azar = Math.random) {
+    const celdas = Array(lado * lado).fill(''), puestas = [];
+    for (const w of palabras.map(x => x.toUpperCase()).filter(x => x.length <= lado)) {
+      for (let intento = 0; intento < 80; intento++) {
+        const horiz = azar() < 0.5, paso = horiz ? 1 : lado;
+        const f = Math.floor(azar() * (horiz ? lado : lado - w.length + 1)), c = Math.floor(azar() * (horiz ? lado - w.length + 1 : lado)), i0 = f * lado + c;
+        if ([...w].every((l, k) => celdas[i0 + k * paso] === '' || celdas[i0 + k * paso] === l)) { [...w].forEach((l, k) => { celdas[i0 + k * paso] = l; }); puestas.push({ w, i0, paso }); break; }
+      }
+    }
+    const ABC = 'ABCDEFGHIJKLMNOPRSTUVWY';
+    return { celdas: celdas.map(l => l || ABC[Math.floor(azar() * ABC.length)]), puestas };
+  }
   function nivelPrueba(respuestas) { // [{nivel, ok}]
     let nivel = 'A1';
     for (const n of NIVELES) {
@@ -167,6 +181,6 @@
     return { tokens, malos };
   }
 
-  const L = { DIA, MIN, NIVELES, nuevaTarjeta, repasar, dominada, dificil, fecha, menosDias, racha, candidatos, buscar, nivelPrueba, escalera, normalizar, compararPalabras, parecido, mezclar, palabrasPorMeta, leerSubtitulos, solapada, secuenciaRecuerdo, cumpleRespuesta, tokensError };
+  const L = { DIA, MIN, NIVELES, nuevaTarjeta, repasar, dominada, dificil, fecha, menosDias, racha, candidatos, buscar, nivelPrueba, escalera, sopa, normalizar, compararPalabras, parecido, mezclar, palabrasPorMeta, leerSubtitulos, solapada, secuenciaRecuerdo, cumpleRespuesta, tokensError };
   if (typeof module !== 'undefined' && module.exports) module.exports = L; else raiz.Logica = L;
 })(this);

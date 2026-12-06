@@ -14,7 +14,36 @@ window.registrarBienvenida = function (api, PANT) {
 
   const coti = (texto, pose = 'saluda') => `<div class="saludo-coti"><img src="${Coti.pose(pose)}" class="coti-mediano" alt="Cotí"><div class="globo-coti">${texto}</div></div>`;
   const puntos = (i, n) => `<div class="pasos-b" aria-label="Paso ${i + 1} de ${n}">${Array.from({ length: n }, (_, k) => `<span class="${k < i ? 'hecho' : k === i ? 'ahora' : ''}"></span>`).join('')}</div>`;
-  const islaDe = n => (api.islas().find(x => x.nivel === n) || { t: 'Isla Cotí', e: '🏝️' });
+  const islaDe = n => (api.islas().find(x => x.nivel === n) || { id: 'coti', t: 'Isla Cotí', e: '🏝️' });
+  const azar = a => a[(Math.random() * a.length) | 0];
+  const BIEN = ['¡Vas volando! 🚀', '¡Eso es!', '¡Qué nivel! 😎', '¡Perfecto!', '¡Sigue así!'], ANIMO = ['¡Tranquilo, seguimos!', 'Esa era difícil. ¡Otra!', '¡No pasa nada! Vamos.'];
+  // Mar con las 5 islas (A1 abajo → C1 arriba) y Cotí volando hacia la isla del nivel que se prueba. antes = nivel anterior (para la animación).
+  const mar = (nivel, antes, arriba = '') => {
+    const is = api.islas(), k = n => Math.max(0, is.findIndex(x => x.nivel === n)), z = k(nivel);
+    if (!is.length) return arriba;
+    return `<div class="mar" data-k="${z}" style="--k:${k(antes || nivel)}" role="img" aria-label="Cotí vuela hacia ${esc(is[z].t)}">${arriba}${is.map((x, n) => `<img src="img/islas/${x.id}.webp" class="mar-isla${n === z ? ' aqui' : ''}" style="--n:${n}" alt="">`).join('')}<img src="${Coti.pose('vuela')}" class="mar-coti" alt=""></div>`;
+  };
+  const volar = () => { const m = document.querySelector('.mar'); if (m) requestAnimationFrame(() => requestAnimationFrame(() => m.style.setProperty('--k', m.dataset.k))); };
+  const racha = rs => { let n = 0; for (let k = rs.length - 1; k >= 0 && rs[k].ok; k--) n++; return n; };
+  // Respuesta: acierto = chispas, sonido y premio que flota; error = sacudida suave y se marca la correcta.
+  const festejar = (x, ok, buena, premio, luego) => {
+    document.querySelectorAll('[data-k], #nose').forEach(y => { y.disabled = true; });
+    if (buena) buena.classList.add('bien');
+    if (ok) { x.classList.add('pop'); Coti.sonar('bien'); Coti.chispas(x); if (premio) { Coti.flotar(x, premio); setTimeout(() => Coti.sonar('moneda'), 160); } }
+    else { if (x) x.classList.add('mal', 'sacudir'); Coti.sonar('mal'); }
+    setTimeout(luego, ok ? 900 : 1400);
+  };
+  // Resultado con redoble: Cotí «revisa», suenan tambores y aparece la isla con fanfarria y confeti. html = lo que va debajo de la isla.
+  const revelar = (nivel, html, opts, listo, sinRedoble) => {
+    const is = islaDe(nivel);
+    const mostrar = () => {
+      vista('¡Tu isla!', `<div class="centro"><img src="img/islas/${is.id}.webp" class="isla-grande revelar" alt="${esc(is.t)}">${html}</div>`, opts);
+      Coti.celebrar(4); document.querySelectorAll('[data-contar]').forEach(el => Coti.contar(el, +el.dataset.contar)); listo();
+    };
+    if (sinRedoble) return mostrar();
+    vista('Un momento…', `<div class="centro calcula"><img src="${Coti.pose('piensa')}" class="coti-grande" alt="Cotí piensa"><h2>Cotí está revisando tus respuestas<span class="puntitos" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></h2></div>`, opts);
+    Coti.sonar('redoble'); setTimeout(() => { if (document.querySelector('.calcula')) mostrar(); }, 1900);
+  };
 
   // Pantalla única que pinta el paso guardado. arg.nuevo = empezar de cero.
   PANT.bienvenida = arg => {
@@ -78,20 +107,27 @@ window.registrarBienvenida = function (api, PANT) {
       const libres = K.prueba.map((q, k) => Object.assign({ k }, q)).filter(q => !usadas.includes(q.k));
       const cerca = n => Math.abs(L.NIVELES.indexOf(n) - L.NIVELES.indexOf(quiero));
       const q = libres.filter(x => x.nivel === quiero)[0] || libres.sort((a, c) => cerca(a.nivel) - cerca(c.nivel))[0];
-      const i = rs.length;
-      vista('La aventura', `<div class="mapa-b">${Array.from({ length: RETOS }, (_, k) => `<span class="${k < i ? 'hecho' : k === i ? 'ahora' : ''}">${k < i ? (rs[k].ok ? '⭐' : '☁️') : k === RETOS - 1 ? '🏁' : '🏝️'}</span>`).join('')}</div>
-        <p class="suave chico centro">Reto ${i + 1} de ${RETOS}</p><h2>${esc(q.p)}</h2>${q.op.map((o, k) => `<button class="opcion" data-k="${k}">${esc(o)}</button>`).join('')}
+      const i = rs.length, ult = rs[i - 1], ra = racha(rs);
+      const frase = i === 0 ? '¡Primer reto! Tú puedes 💪' : i === RETOS - 1 ? '¡Último reto! 🏁' : i === 3 ? '¡Mitad del camino! 🎉' : ult.ok ? azar(BIEN) : azar(ANIMO);
+      const estrellas = `<div class="estrellas-b">${Array.from({ length: RETOS }, (_, k) => `<span class="${k === i ? 'ahora' : ''}">${k < i ? (rs[k].ok ? '⭐' : '☁️') : k === RETOS - 1 ? '🏁' : '⚪'}</span>`).join('')}${ra >= 2 ? `<b class="racha">🔥 ${ra}</b>` : ''}</div>`;
+      vista('La aventura', `${mar(quiero, b.antes, estrellas)}${coti(frase, i === 0 ? 'piensa' : ult.ok ? 'celebra' : 'animo')}
+        <p class="suave chico centro">Reto ${i + 1} de ${RETOS} · 🪙 ${b.monedas}</p><h2>${esc(q.p)}</h2>${q.op.map((o, k) => `<button class="opcion" data-k="${k}">${esc(o)}</button>`).join('')}
         <button class="boton" id="nose" style="margin-top:12px">No lo sé</button>`, { sinBarra: true });
-      Coti.subida(i);
-      const contestar = ok => { Coti.sonar(ok ? 'bien' : 'mal'); rs.push({ q: q.k, nivel: q.nivel, ok }); guardarB(b); setTimeout(pintar, 350); };
-      en('[data-k]', x => { document.querySelectorAll('[data-k]').forEach(y => { y.disabled = true; }); contestar(+x.dataset.k === q.r); });
-      en('#nose', () => contestar(false));
+      volar(); b.antes = quiero; Coti.subida(i);
+      if (i === 3) Coti.confeti(1.2);
+      if (ra >= 3) setTimeout(() => Coti.sonar('racha'), 250);
+      const buena = document.querySelector(`[data-k="${q.r}"]`);
+      const contestar = (ok, x) => { rs.push({ q: q.k, nivel: q.nivel, ok }); if (ok) b.monedas += 10; guardarB(b); festejar(x, ok, buena, '+10 🪙', pintar); };
+      en('[data-k]', x => contestar(+x.dataset.k === q.r, x));
+      en('#nose', () => contestar(false, null));
     }
     function resultado() {
-      const is = islaDe(b.nivel);
-      vista('¡Lo lograste!', `${puntos(4, 5)}<div class="centro">${is.id ? `<img src="img/islas/${is.id}.webp" class="isla-img" alt="">` : `<div class="grande">${is.e}</div>`}<h2>¡Empiezas en ${esc(is.t)}!</h2><p>Nivel <b>${esc(b.nivel)}</b>${b.retos && b.retos.length ? ` · ${b.retos.filter(r => r.ok).length} de ${b.retos.length} retos` : ''} · ${b.monedas} 🪙</p></div>
-        ${coti('Último paso: guarda tu progreso con un PIN secreto para que nadie más lo use.', 'celebra')}<button class="boton primario" id="sig">Guardar mi progreso</button>`, { sinBarra: true });
-      Coti.celebrar(); en('#sig', () => ir2('pin'));
+      const is = islaDe(b.nivel), rs = b.retos || [], visto = b.revelado;
+      b.revelado = true; guardarB(b); // si recarga, no repite el redoble
+      revelar(b.nivel, `<h2>¡${esc(b.nombre)}, empiezas en ${esc(is.t)}!</h2><div class="insignia">🏅 Nivel ${esc(b.nivel)}</div>
+        <p class="premios">${rs.length ? `<span>⭐ <b>${rs.filter(r => r.ok).length}</b> de ${rs.length}</span>` : ''}<span>🪙 <b data-contar="${b.monedas}">0</b> monedas</span></p></div>
+        ${coti('¡Bienvenido a tu primera isla! Último paso: guarda tu progreso con un PIN secreto.', 'celebra')}<button class="boton primario" id="sig">Guardar mi progreso</button><div>`,
+        { sinBarra: true }, () => en('#sig', () => ir2('pin')), visto);
     }
     function pin() {
       b.avatar = b.avatar || AVATARES[0];
@@ -115,5 +151,5 @@ window.registrarBienvenida = function (api, PANT) {
     pintar();
   };
 
-  return { borrador, borrarB };
+  return { borrador, borrarB, mar, festejar, revelar, coti, azar, BIEN, ANIMO };
 };

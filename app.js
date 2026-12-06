@@ -1,7 +1,7 @@
 // Mi Inglés: pantallas y flujo. Todo local: el perfil vive en IndexedDB (db.js) y el contenido en contenido.js.
 (function () {
   'use strict';
-  const APP_VERSION = '3.5.0';
+  const APP_VERSION = '3.6.0';
   const L = window.Logica, K = window.CONTENIDO || { palabras: [], textos: [], lecciones: [], prueba: [], pares: [], irregulares: [] };
   const $ = s => document.querySelector(s);
   const app = $('#app');
@@ -199,18 +199,26 @@
         if (!examen || sube) P.nivel = n;
         if (!examen) { delete P.inicioPend; delete P.pruebaAv; }
         guardar(true);
-        vista('Resultado', `<div class="centro"><div class="grande">🎯</div><h2>Tu nivel: ${esc(P.nivel)}</h2><p>Acertaste ${resp.filter(r => r.ok).length} de ${resp.length}.</p>
-          ${examen ? `<p>${sube ? `¡Subiste de ${esc(antes)} a ${esc(n)}!` : 'Sigue practicando en tu nivel actual y vuelve a intentarlo en unas semanas.'}</p>` : '<p class="suave">Puedes cambiarlo cuando quieras en Ajustes.</p>'}</div>
-          <button class="boton primario" id="ok">Empezar</button>`, { sinMenu: true });
-        en('#ok', () => abrirSesion()); return;
+        const html = `<h2>Tu nivel: ${esc(P.nivel)}</h2><div class="insignia">🏅 ${examen && sube ? `¡Subiste de ${esc(antes)} a ${esc(n)}!` : 'Nivel ' + esc(P.nivel)}</div><p class="premios"><span>⭐ <b data-contar="${resp.filter(r => r.ok).length}">0</b> de ${resp.length}</span></p>
+          ${examen ? (sube ? '' : '<p>Sigue practicando en tu nivel y vuelve a intentarlo en unas semanas.</p>') : '<p class="suave">Puedes cambiarlo cuando quieras en Ajustes.</p>'}</div>
+          <button class="boton primario" id="ok">¡Empezar!</button><div>`;
+        if (BIENV) BIENV.revelar(P.nivel, html, { sinMenu: true }, () => en('#ok', () => abrirSesion()));
+        else { vista('Resultado', `<div class="centro">${html}</div>`, { sinMenu: true }); en('#ok', () => abrirSesion()); }
+        return;
       }
       const q = preguntas[i];
       if (!examen) { P.pruebaAv = { i, resp: resp.slice() }; guardar(true); } // al instante: puede recargar en cualquier momento
-      vista('Prueba de nivel', `<div class="barra-prog"><div style="width:${i / preguntas.length * 100}%"></div></div><p class="suave chico">Pregunta ${i + 1} de ${preguntas.length}</p>
+      const barra = `<div class="barra-prog mar-barra"><div style="width:${i / preguntas.length * 100}%"></div></div>`, ult = resp[i - 1];
+      const frase = !BIENV ? '' : i === 0 ? BIENV.coti('¡Vamos a descubrir tu isla! Si no sabes, toca «No lo sé».', 'piensa') : i === preguntas.length - 1 ? BIENV.coti('¡Última pregunta! 🏁', 'vuela') : i % 5 === 0 ? BIENV.coti(ult.ok ? BIENV.azar(BIENV.BIEN) : BIENV.azar(BIENV.ANIMO), ult.ok ? 'celebra' : 'animo') : '';
+      vista('Prueba de nivel', `${BIENV ? BIENV.mar(q.nivel, i ? preguntas[i - 1].nivel : q.nivel, barra) : barra}${frase}<p class="suave chico">Pregunta ${i + 1} de ${preguntas.length}</p>
         <h2>${esc(q.p)}</h2>${q.op.map((o, k) => `<button class="opcion" data-k="${k}">${esc(o)}</button>`).join('')}
         <button class="boton" id="nose" style="margin-top:12px">No lo sé</button>`, { sinMenu: true });
-      en('[data-k]', b => { resp.push({ nivel: q.nivel, ok: +b.dataset.k === q.r }); i++; paso(); });
-      en('#nose', () => { resp.push({ nivel: q.nivel, ok: false }); i++; paso(); });
+      const m = document.querySelector('.mar'); if (m) requestAnimationFrame(() => requestAnimationFrame(() => m.style.setProperty('--k', m.dataset.k)));
+      if (i && i % 5 === 0) Coti.sonar('paso');
+      const buena = document.querySelector(`[data-k="${q.r}"]`), sigue = () => { i++; paso(); };
+      const contestar = (ok, b) => { resp.push({ nivel: q.nivel, ok }); if (BIENV) BIENV.festejar(b, ok, buena, '⭐', sigue); else sigue(); };
+      en('[data-k]', b => contestar(+b.dataset.k === q.r, b));
+      en('#nose', () => contestar(false, null));
     };
     paso();
   };
@@ -890,7 +898,7 @@
   }
   const xp = () => P.hist.reduce((s, h) => s + (h.ok ? 10 : 3), 0);
   const CHARLA = window.registrarCharla ? window.registrarCharla({ vista, en, $, esc, ir, atras, aviso, guardar, registrar, confirmar, fmt, Cripto, Nativo, perfil: () => P, pin: () => PIN, tope: () => pila[pila.length - 1], vivo: () => { ultimaAccion = ahora(); }, palabras: () => palabrasEnEstudio().slice(0, 6).map(p => p.en) }, PANT) : null;
-  const JUEGOS = window.registrarJuegos ? window.registrarJuegos({ vista, en, $, esc, voz, guardar, ir, atras, reemplazar, aviso, ilus, ILUS, VOCAB, L, registrar, hoy, Coti: window.Coti, perfil: () => P }, PANT) : null;
+  const JUEGOS = window.registrarJuegos ? window.registrarJuegos({ vista, en, $, esc, voz, guardar, ir, atras, reemplazar, aviso, ilus, ILUS, VOCAB, L, registrar, hoy, K, Coti: window.Coti, perfil: () => P }, PANT) : null;
   const BIENV = window.registrarBienvenida ? window.registrarBienvenida({ vista, en, $, esc, ir, aviso, voz, ilus, ILUS, VOCAB, L, K, Coti: window.Coti, AVATARES, crearCuenta, islas: () => (JUEGOS ? JUEGOS.ISLAS : []) }, PANT) : null;
 
   // --- Series y videos: video propio + subtítulos .srt/.vtt (inglés y, si hay, español). Nada sale del equipo. ---
