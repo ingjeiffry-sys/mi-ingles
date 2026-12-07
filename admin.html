@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://ciguapp-ia.jeiffry.workers.dev">
+  <title>Ciguapp · Administrar IA de prueba</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <main id="app" style="max-width:560px;margin:auto;padding:16px">
+    <h1>IA de prueba</h1>
+    <p class="suave">Solo para el administrador. Las claves se guardan en el servidor; aquí solo se ven sus 4 últimos caracteres.</p>
+    <form id="f-entrar" class="caja">
+      <label for="tok">Token de administrador</label>
+      <input id="tok" type="password" autocomplete="off" spellcheck="false">
+      <button class="boton primario">Entrar</button>
+    </form>
+    <section id="panel" hidden>
+      <div class="caja">
+        <label class="fila" style="align-items:center;gap:8px"><input type="checkbox" id="activa" style="width:auto"> <b>IA de prueba encendida para todos</b></label>
+        <p class="suave chico">Apagada: la app pide a cada persona su propia clave gratis. Los perfiles de niños nunca la usan.</p>
+      </div>
+      <div class="caja">
+        <h2 style="margin-top:0">Claves de Gemini</h2>
+        <div id="lista"></div>
+        <form id="f-agregar">
+          <label for="nueva">Agregar clave (se prueba antes de guardarla)</label>
+          <input id="nueva" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+          <button class="boton">Agregar</button>
+        </form>
+      </div>
+    </section>
+    <p id="msg" role="status" class="suave"></p>
+  </main>
+  <script src="admin.js"></script>
+</body>
+</html>

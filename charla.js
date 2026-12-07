@@ -6,6 +6,13 @@ window.registrarCharla = function (api, PANT) {
   const { vista, en, $, esc, ir, atras, aviso, guardar, registrar, confirmar, fmt, palabras, Cripto, Nativo } = api;
   const P = () => api.perfil();
   const URL_G = 'https://generativelanguage.googleapis.com/v1beta/models/';
+  // IA compartida de prueba (Worker ciguapp-ia del docente). La usa quien no tiene clave propia; nunca perfiles de niños.
+  const PROXY = 'https://ciguapp-ia.jeiffry.workers.dev', COMPARTIDA = '__compartida__';
+  let compartidaActiva = null; // se consulta una vez por sesión
+  async function iaCompartida() {
+    if (compartidaActiva === null) { try { const r = await fetch(PROXY + '/estado'); compartidaActiva = r.ok && (await r.json()).activa === true; } catch (e) { compartidaActiva = false; } }
+    return compartidaActiva;
+  }
   const MODELOS = ['gemini-flash-lite-latest', 'gemini-flash-latest']; // alias de Google: siguen al modelo gratis más nuevo
   const esNino = () => P().modo === 'nino';
 
@@ -61,6 +68,14 @@ ${trans}`;
   // ---------- Motores ----------
   async function gemini(clave, cuerpo) {
     let estado = 0;
+    if (clave === COMPARTIDA) {
+      let r;
+      try { r = await fetch(PROXY + '/gemini', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }); }
+      catch (e) { throw Object.assign(new Error('red'), { estado: 0 }); }
+      if (r.ok) { const j = await r.json(); return ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join('').trim(); }
+      if (r.status === 503) compartidaActiva = false;
+      throw Object.assign(new Error('compartida ' + r.status), { estado: r.status, compartida: true });
+    }
     for (const m of MODELOS) {
       let r;
       try { r = await fetch(URL_G + m + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, body: JSON.stringify(cuerpo) }); }
@@ -71,7 +86,9 @@ ${trans}`;
     }
     throw Object.assign(new Error('gemini ' + estado), { estado });
   }
-  const mensajeError = e => e.estado === 0 ? 'Sin internet. Prueba las Llamadas con guion: funcionan sin conexión.'
+  const mensajeError = e => e.compartida && e.estado === 503 ? 'La IA de prueba está apagada por ahora. Conecta tu propia clave gratis en Mis IAs.'
+    : e.compartida && e.estado === 429 ? 'La IA de prueba está muy usada ahora mismo. Espera un minuto o conecta tu propia clave gratis en Mis IAs.'
+    : e.estado === 0 ? 'Sin internet. Prueba las Llamadas con guion: funcionan sin conexión.'
     : (e.estado === 400 || e.estado === 401 || e.estado === 403) ? 'Google no aceptó la clave. Revísala en Mis IAs.'
       : e.estado === 429 ? 'Llegaste al límite gratis de Google por ahora. Espera un rato o usa las Llamadas con guion.'
         : 'La IA no respondió (' + (e.estado || e.message) + '). Prueba otra vez en un momento.';
@@ -86,7 +103,7 @@ ${trans}`;
       const hist = [];
       const cfg = { system_instruction: { parts: [{ text: sistema(c) }] }, generationConfig: { temperature: 0.9, maxOutputTokens: 200 } };
       return {
-        nombre: 'Gemini (tu clave gratis)',
+        nombre: clave === COMPARTIDA ? 'IA de prueba de Ciguapp' : 'Gemini (tu clave gratis)',
         decir: async t => { hist.push({ role: 'user', parts: [{ text: t }] }); try { const r = await gemini(clave, Object.assign({ contents: hist }, cfg)); hist.push({ role: 'model', parts: [{ text: r || '...' }] }); return r; } catch (e) { hist.pop(); throw e; } },
         informe: t => gemini(clave, { contents: [{ role: 'user', parts: [{ text: t }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } })
       };
@@ -97,7 +114,8 @@ ${trans}`;
 
   // ---------- Clave guardada ----------
   async function clave() {
-    const g = P().ias && P().ias.gemini; if (!g) return null;
+    const g = P().ias && P().ias.gemini;
+    if (!g) return !esNino() && await iaCompartida() ? COMPARTIDA : null;
     try { return await Cripto.descifrarTexto(api.pin(), g); }
     catch (e) { aviso('Tu clave de Gemini se guardó con otro PIN. Vuelve a pegarla en Mis IAs.'); return null; }
   }
@@ -115,10 +133,10 @@ ${trans}`;
   // ---------- Pantalla «Mis IAs» ----------
   PANT.misias = async () => {
     if (esNino()) return soloAdultos('Mis IAs');
-    const tiene = !!(P().ias && P().ias.gemini), nano = await nanoDisponible();
+    const tiene = !!(P().ias && P().ias.gemini), nano = await nanoDisponible(), comp = !tiene && await iaCompartida();
     vista('Mis IAs', `<p class="suave">Conecta una IA gratis para conversar en inglés sin guion. Ciguapp no cobra ni guarda tus conversaciones en ningún servidor.</p>
       <div class="caja"><h3 style="margin-top:0">✨ Gemini de Google (gratis)</h3>
-      <p>${tiene ? '✅ Clave guardada en este equipo, cifrada con tu PIN.' : 'Sin clave todavía.'}</p>
+      <p>${tiene ? '✅ Clave guardada en este equipo, cifrada con tu PIN.' : comp ? '🧪 Mientras Ciguapp está en prueba puedes conversar con la IA de prueba sin clave. Si está muy usada o se apaga, conecta tu propia clave gratis.' : 'Sin clave todavía.'}</p>
       <details${tiene ? '' : ' open'}><summary><b>Cómo conseguir tu clave gratis (2 minutos)</b></summary><ol class="chico">
         <li>Abre <b>aistudio.google.com/apikey</b> con tu cuenta de Google.</li><li>Toca <b>Create API key</b> (crear clave) y cópiala.</li>
         <li>Pégala aquí abajo. No actives la facturación: así nunca te cobran.</li></ol></details>
@@ -152,8 +170,8 @@ ${trans}`;
   // ---------- Elegir conversación ----------
   PANT.charla = async () => {
     if (esNino()) return soloAdultos('Conversar con IA');
-    const tiene = !!(P().ias && P().ias.gemini), nano = await nanoDisponible();
-    if (!tiene && nano !== 'available') {
+    const tiene = !!(P().ias && P().ias.gemini), nano = await nanoDisponible(), comp = !tiene && await iaCompartida();
+    if (!tiene && !comp && nano !== 'available') {
       vista('Conversar con IA', `<div class="centro"><img src="img/coti/piensa.webp" class="coti-mediano" alt=""><p>Para conversar sin guion necesitas conectar una IA gratis.</p></div>
         <button class="boton primario" id="m">🤖 Conectar en Mis IAs</button><button class="boton" id="ll">📞 Mientras tanto: Llamadas con guion</button>`, { menu: 'practicar' });
       en('#m', () => ir('misias')); en('#ll', () => ir('llamadas')); return;
@@ -164,7 +182,7 @@ ${trans}`;
       <h3 class="seccion">Situaciones</h3><div class="rejilla caminos">${ESCENAS.map(s => `<button class="acceso camino" data-s="${s.id}"><span class="emoji" aria-hidden="true">${s.e}</span><b>${esc(s.t)}</b><span>con ${esc(s.quien)}</span></button>`).join('')}</div>
       <h3 class="seccion">Debates</h3><label>Qué tan difícil de convencer</label><div class="chips" id="res">${[[1, 'Fácil'], [2, 'Normal'], [3, 'Duro']].map(([v, t]) => `<button class="chip ${v === res ? 'si' : ''}" data-v="${v}">${t}</button>`).join('')}</div>
       ${DEBATES.map(d => `<button class="lista-item" data-d="${d.id}"><span>⚖️ <b>${esc(d.t)}</b><br><span class="suave chico">Tú defiendes: ${esc(d.yo)}</span></span><span>▶</span></button>`).join('')}
-      <p class="suave chico">Motor: ${tiene ? 'Gemini con tu clave gratis' : 'Cotí local en Chrome'} · <a href="#" id="m">Mis IAs</a></p>`, { menu: 'practicar' });
+      <p class="suave chico">Motor: ${tiene ? 'Gemini con tu clave gratis' : comp ? 'IA de prueba de Ciguapp' : 'Cotí local en Chrome'} · <a href="#" id="m">Mis IAs</a></p>`, { menu: 'practicar' });
     const chips = (sel, fn) => en(sel + ' [data-v]', b => { document.querySelectorAll(sel + ' .chip').forEach(x => x.classList.toggle('si', x === b)); fn(+b.dataset.v); });
     chips('#min', v => { min = v; }); chips('#res', v => { res = v; });
     en('[data-s]', b => ir('enCharla', Object.assign({ min }, ESCENAS.find(s => s.id === b.dataset.s))));
