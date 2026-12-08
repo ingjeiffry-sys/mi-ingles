@@ -180,6 +180,13 @@
     while ((m = re.exec(mal))) { if (ini >= 0 && m.index < fin && m.index + m[0].length > ini) malos.push(tokens.length); tokens.push(m[0]); }
     return { tokens, malos };
   }
+  // Lo que va en lugar del error: las palabras de «bien» que no coinciden al inicio ni al final con «mal» ('' si solo sobraba algo)
+  function correccion(mal, bien) {
+    const a = mal.split(/\s+/).filter(Boolean), b = bien.split(/\s+/).filter(Boolean); let p = 0, s = 0;
+    while (p < a.length && p < b.length && a[p] === b[p]) p++;
+    while (s < a.length - p && s < b.length - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+    return b.slice(p, b.length - s).join(' ');
+  }
 
   // Archivo de calendario (.ics): evento diario a la hora hh:mm (hora local, sin zona), duración = meta en minutos, con alarma.
   function ics(hora, meta, hoyMs) {
@@ -225,6 +232,6 @@
     return out;
   }
 
-  const L = { ics, mejorRespuesta, erroresTipicos, DIA, MIN, NIVELES, nuevaTarjeta, repasar, dominada, dificil, fecha, menosDias, racha, candidatos, buscar, nivelPrueba, escalera, sopa, normalizar, compararPalabras, parecido, mezclar, palabrasPorMeta, leerSubtitulos, solapada, secuenciaRecuerdo, cumpleRespuesta, tokensError };
+  const L = { correccion, ics, mejorRespuesta, erroresTipicos, DIA, MIN, NIVELES, nuevaTarjeta, repasar, dominada, dificil, fecha, menosDias, racha, candidatos, buscar, nivelPrueba, escalera, sopa, normalizar, compararPalabras, parecido, mezclar, palabrasPorMeta, leerSubtitulos, solapada, secuenciaRecuerdo, cumpleRespuesta, tokensError };
   if (typeof module !== 'undefined' && module.exports) module.exports = L; else raiz.Logica = L;
 })(this);

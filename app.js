@@ -1,7 +1,7 @@
 // Mi Inglés: pantallas y flujo. Todo local: el perfil vive en IndexedDB (db.js) y el contenido en contenido.js.
 (function () {
   'use strict';
-  const APP_VERSION = '3.8.0';
+  const APP_VERSION = '3.8.1';
   const L = window.Logica, K = window.CONTENIDO || { palabras: [], textos: [], lecciones: [], prueba: [], pares: [], irregulares: [] };
   const $ = s => document.querySelector(s);
   const app = $('#app');
@@ -606,7 +606,7 @@
   }
 
   PANT.practicar = () => {
-    vista('Practicar', `<button class="acceso islas-boton" data-islas><span class="emoji" aria-hidden="true">🏝️</span><b>Islas de juegos</b><span>5 juegos · monedas, estrellas y cofres</span></button>
+    vista('Practicar', `<button class="acceso islas-boton" data-islas><span class="emoji" aria-hidden="true">🏝️</span><b>Islas de juegos</b><span>15 juegos · monedas, estrellas y cofres</span></button>
       <h3 class="seccion">Caminos para aprender</h3><div class="rejilla caminos">${CAMINOS.filter(c => c.id !== 'charla' || P.modo !== 'nino').map(tarjetaCamino).join('')}</div>
       <h3 class="seccion">Ejercicios</h3><div class="rejilla caminos">
       <button class="acceso camino" data-m="mixta"><span class="emoji" aria-hidden="true">🎯</span><b>Sesión mixta</b><span>12 ejercicios variados</span></button>
@@ -1184,6 +1184,8 @@
         if (bien && !intentos) ok++;
         registrar('gramatica', bien && !intentos);
         app.querySelectorAll('[data-t]').forEach(x => { x.disabled = true; if (malos.includes(+x.dataset.t)) x.classList.add('error-t'); });
+        const corr = e.correccion || L.correccion(e.mal, e.bien), ult = app.querySelector(`[data-t="${malos[malos.length - 1]}"]`); // la palabra correcta, al lado de la tachada
+        if (corr && ult) ult.insertAdjacentHTML('afterend', `<span class="corr-t" aria-label="Correcta: ${esc(corr)}">${esc(corr)}</span>`);
         $('#r').innerHTML = `<div class="respuesta ${bien ? 'bien' : 'mal'}"><b>${bien ? '¡Bien visto!' : 'El error estaba aquí'}</b><p>✅ ${esc(e.bien)} ${botonVoz(e.bien)}</p>${e.exp ? `<p class="chico">${esc(e.exp)}</p>` : ''}</div><button class="boton primario" id="sig">Continuar</button>`;
         enlazarVoz($('#r')); voz(e.bien); en('#sig', () => { i++; paso(); });
       });
@@ -1421,7 +1423,17 @@
 
   // PWA: sin internet (service worker) y pedir que el navegador no borre los datos para liberar espacio.
   if (!Nativo.esApk()) {
-    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
+      // La app instalada casi nunca se cierra del todo: al volver a ella busca versión nueva, y si llegó una, recarga la próxima vez que se abra
+      let nueva = false; const habia = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia) nueva = true; });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        if (nueva) return location.reload();
+        navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+      });
+    }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   }
 

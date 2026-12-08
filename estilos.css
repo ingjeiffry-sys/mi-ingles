@@ -333,3 +333,5 @@ label { font-weight: 700; font-size: .9rem; }
 /* Lee y cuéntalo (v3.7) */
 .texto-largo p { line-height: 1.6; margin: 0 0 12px; font-size: 1.05rem; }
 #c-dicho { width: 100%; font: inherit; border-radius: 16px; padding: 12px; border: 2px solid var(--borde, #ddd); background: var(--tarjeta); color: var(--texto); }
+
+.ficha-palabra .corr-t { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 14px; font-size: 1.15rem; background: var(--bien-tenue); border: 2px solid var(--bien); color: var(--bien); font-weight: 700; }
