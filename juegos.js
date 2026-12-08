@@ -34,7 +34,8 @@ window.registrarJuegos = function (api, PANT) {
   const estado = () => { const p = P(); p.monedas = p.monedas || 0; p.juegos = p.juegos || {}; return p; };
   const estrellasTotales = () => Object.values(estado().juegos).reduce((s, j) => s + Object.values(j).reduce((a, b) => a + b, 0), 0);
   const estrellasDe = (isla, juego) => ((estado().juegos[isla] || {})[juego]) || 0;
-  const abierta = isla => estrellasTotales() >= isla.pide;
+  // La isla de tu nivel y las anteriores siempre están abiertas; las de niveles más altos se abren con estrellas
+  const abierta = isla => L.NIVELES.indexOf(isla.nivel) <= L.NIVELES.indexOf(P().nivel) || estrellasTotales() >= isla.pide;
   function diaria() {
     const p = estado();
     if (!p.diaria || p.diaria.f !== hoy()) { // 3 juegos del día, siempre los mismos ese día

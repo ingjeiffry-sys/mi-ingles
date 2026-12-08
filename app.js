@@ -1,7 +1,7 @@
 // Mi Inglés: pantallas y flujo. Todo local: el perfil vive en IndexedDB (db.js) y el contenido en contenido.js.
 (function () {
   'use strict';
-  const APP_VERSION = '3.8.1';
+  const APP_VERSION = '3.8.2';
   const L = window.Logica, K = window.CONTENIDO || { palabras: [], textos: [], lecciones: [], prueba: [], pares: [], irregulares: [] };
   const $ = s => document.querySelector(s);
   const app = $('#app');
